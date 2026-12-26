@@ -1,6 +1,6 @@
-import type { Locale, ProductId, Symptom } from '@netfix/shared';
+import type { Locale, ProductId, Symptom, ThroughputConfidence } from '@netfix/shared';
 import type { DiagnosisResult, DiagnosticContext, MeasurementMetrics, MeasurementQuality } from '@netfix/rules';
-import type { MeasurementResult } from '@netfix/measurement';
+import type { MeasurementResult, MeterTicket, PublicProfileSummary } from '@netfix/measurement';
 
 /** Typed client for the same-origin v1 API. No third-party origins are contacted. */
 
@@ -16,9 +16,13 @@ export interface HealthResponse {
   measurement: {
     internetMeasurementEnabled: boolean;
     authorizedEndpointConfigured: boolean;
+    authorizedOriginConfigured: boolean;
     localDevelopmentEnabled: boolean;
     scope: string;
     reason: string;
+    meterMethod: string;
+    meterVersion: string;
+    profiles: PublicProfileSummary[];
   };
   checkoutEnabled: boolean;
   paymentsKillSwitch: string;
@@ -113,7 +117,11 @@ export interface MeasurementRecord {
   method: string;
   adapterVersion: string;
   metrics: MeasurementMetrics;
-  quality: MeasurementQuality;
+  quality: MeasurementQuality & {
+    inconclusive?: boolean;
+    throughputConfidence?: ThroughputConfidence;
+    interruptionCount?: number;
+  };
   bytesDownloaded: number;
   bytesUploaded: number;
   budgetBytes: number;
@@ -239,6 +247,23 @@ export function identifyDevice(
   );
 }
 
+/**
+ * Issues a one-use measurement ticket for a single profile run. Hard byte, request and
+ * timeout limits come from the server. Profiles marked `consent: 'explicit'` require
+ * `explicitConsent: true` after the UI has shown their data cost.
+ */
+export function createMeasurementTicket(
+  id: string,
+  token: string,
+  profileId: string,
+  explicitConsent = false,
+): Promise<{ ticket: MeterTicket }> {
+  return request<{ ticket: MeterTicket }>(
+    `/api/v1/diagnostic-sessions/${encodeURIComponent(id)}/measurement-tickets`,
+    jsonInit('POST', { profileId, explicitConsent }, token),
+  );
+}
+
 export async function submitLocalTestResult(
   id: string,
   token: string,
@@ -256,6 +281,9 @@ export async function submitLocalTestResult(
     budgetBytes: result.budgetBytes,
     clientStartedAt: result.clientStartedAt,
     clientFinishedAt: result.clientFinishedAt,
+    ...(result.method === 'http-meter-v2'
+      ? { ticketId: result.ticketId, profileId: result.profileId, profileVersion: result.profileVersion }
+      : {}),
   };
   return request<{ measurement: MeasurementRecord }>(
     `/api/v1/diagnostic-sessions/${encodeURIComponent(id)}/test-results`,

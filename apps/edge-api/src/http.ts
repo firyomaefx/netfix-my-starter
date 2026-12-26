@@ -70,6 +70,40 @@ export async function readBytesLimited(request: Request, maxBytes: number): Prom
   return { ok: true, bytes };
 }
 
+export type DrainResult =
+  | { ok: true; bytes: number }
+  | { ok: false; reason: 'too_large' | 'unreadable' };
+
+/**
+ * Reads and discards a request body while enforcing a hard byte cap and counting actual
+ * bytes received. Used by the upload meter endpoint so large bodies are never buffered.
+ */
+export async function drainBytesLimited(request: Request, maxBytes: number, declaredBytes?: number): Promise<DrainResult> {
+  const declaredHeader = request.headers.get('content-length');
+  if (declaredHeader !== null) {
+    const length = Number(declaredHeader);
+    if (Number.isFinite(length) && length > maxBytes) return { ok: false, reason: 'too_large' };
+  }
+  if (!request.body) return { ok: true, bytes: 0 };
+  const reader = request.body.getReader();
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes || (declaredBytes !== undefined && total > declaredBytes)) {
+        await reader.cancel().catch(() => undefined);
+        return { ok: false, reason: 'too_large' };
+      }
+    }
+  } catch {
+    return { ok: false, reason: 'unreadable' };
+  }
+  return { ok: true, bytes: total };
+}
+
 export type ParseResult<T> =
   | { ok: true; data: T }
   | { ok: false; status: 400 | 413; code: string; message: string; details?: unknown };

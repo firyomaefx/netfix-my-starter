@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  LOCAL_DEVELOPMENT_BUDGET_BYTES,
-  createLocalDevelopmentAdapter,
+  MEASUREMENT_PROFILES,
+  buildTicketLimits,
+  runHttpMeter,
   type MeasurementProgress,
 } from '@netfix/measurement';
 import { PRODUCTS } from '@netfix/shared';
 import {
   ApiError,
   analyzeSession,
+  createMeasurementTicket,
   getHealth,
   getSession,
   submitLocalTestResult,
@@ -21,6 +23,10 @@ import { Icon } from '../components/Icons';
 
 type LoadState = 'loading' | 'ready' | 'missing' | 'error';
 type IncompleteNotice = { kind: 'cancelled' | 'failed' } | null;
+
+/** Local development uses the smallest screening profile. Internet profiles never run here. */
+const LOCAL_PROFILE_ID = 'mobile_quick_health';
+const LOCAL_PROFILE_BUDGET_BYTES = buildTicketLimits(MEASUREMENT_PROFILES[LOCAL_PROFILE_ID]).budgetBytes;
 
 function mb(bytes: number): string {
   return (bytes / 1_000_000).toFixed(2);
@@ -42,6 +48,7 @@ function TestPage() {
   const [submitting, setSubmitting] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [progress, setProgress] = useState<MeasurementProgress | null>(null);
+  const [ticketBudgetBytes, setTicketBudgetBytes] = useState<number | null>(null);
   const [notice, setNotice] = useState<IncompleteNotice>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -123,8 +130,15 @@ function TestPage() {
     setProgress(null);
 
     try {
-      const adapter = createLocalDevelopmentAdapter('');
-      const result = await adapter.run({
+      // The Worker issues a one-use ticket with hard byte and request limits. The local
+      // runtime only issues tickets on a loopback host with LOCAL_MEASUREMENTS enabled.
+      const { ticket } = await createMeasurementTicket(stored.id, stored.token, LOCAL_PROFILE_ID);
+      setTicketBudgetBytes(ticket.limits.budgetBytes);
+      if (controller.signal.aborted) {
+        setNotice({ kind: 'cancelled' });
+        return;
+      }
+      const result = await runHttpMeter(ticket, {
         signal: controller.signal,
         onProgress: (next) => setProgress(next),
       });
@@ -176,7 +190,7 @@ function TestPage() {
   }
 
   const localEnabled = health?.measurement.localDevelopmentEnabled === true;
-  const budgetMb = mb(LOCAL_DEVELOPMENT_BUDGET_BYTES);
+  const budgetMb = mb(ticketBudgetBytes ?? LOCAL_PROFILE_BUDGET_BYTES);
 
   if (loadState === 'loading') {
     return (
@@ -354,7 +368,7 @@ function TestPage() {
                         <Icon name="check" className="h-5 w-5" />
                       </span>
                       <h2 className="mt-4 text-xl font-bold tracking-[-0.02em] text-forest-950">{t('stage.alreadyMeasured')}</h2>
-                      <p className="mt-2 text-sm leading-6 text-forest-900/60">{t('stage.localBody')}</p>
+                      <p className="mt-2 text-sm leading-6 text-forest-900/60">{t('stage.localBody', { budget: budgetMb })}</p>
                       <div className="mt-6 flex flex-wrap items-center gap-3">
                         <button type="button" onClick={runAnalysis} disabled={analyzing || busy} className="btn btn-primary px-5 disabled:opacity-60">
                           {analyzing ? (
@@ -375,7 +389,7 @@ function TestPage() {
                     <div>
                       <p className="text-[0.68rem] font-bold uppercase tracking-[0.17em] text-forest-600">{t('stage.localTitle')}</p>
                       <h2 className="mt-2 text-xl font-bold tracking-[-0.02em] text-forest-950 sm:text-2xl">{t('home.steps.3.title')}</h2>
-                      <p className="mt-3 text-sm leading-7 text-forest-900/65">{t('stage.localBody')}</p>
+                      <p className="mt-3 text-sm leading-7 text-forest-900/65">{t('stage.localBody', { budget: budgetMb })}</p>
 
                       <div className="mt-5 flex flex-wrap gap-2">
                         <span className="inline-flex items-center gap-2 rounded-full border border-forest-900/10 bg-forest-50/70 px-3.5 py-2 text-xs font-semibold text-forest-800">
@@ -433,7 +447,7 @@ function TestPage() {
             </div>
 
             {showActions && notice ? (
-              <p className="px-1 text-xs leading-5 text-forest-900/50">{t('stage.localBody')}</p>
+              <p className="px-1 text-xs leading-5 text-forest-900/50">{t('stage.localBody', { budget: budgetMb })}</p>
             ) : null}
           </div>
 

@@ -37,6 +37,10 @@ export interface MeasurementRow {
   client_started_at: string | null;
   client_finished_at: string | null;
   received_at: string;
+  /** Present for ticket-governed http-meter-v2 runs (migration 0002). */
+  ticket_id?: string | null;
+  /** Server-side snapshot of the ticket transfer ledger at submission time. */
+  server_observation_json?: string | null;
 }
 
 export interface RunRow {
@@ -99,6 +103,10 @@ export function toPublicMeasurement(row: MeasurementRow) {
     clientStartedAt: row.client_started_at,
     clientFinishedAt: row.client_finished_at,
     receivedAt: row.received_at,
+    ticketId: row.ticket_id ?? null,
+    serverObservation: row.server_observation_json
+      ? safeJson<Record<string, unknown> | null>(row.server_observation_json, null)
+      : null,
   };
 }
 

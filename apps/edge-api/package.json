@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@netfix/measurement": "0.2.0",
     "@netfix/rules": "0.2.0",
     "@netfix/shared": "0.2.0",
     "hono": "4.13.28",

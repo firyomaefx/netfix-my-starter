@@ -8,6 +8,10 @@
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./profiles": {
+      "types": "./src/profiles.ts",
+      "default": "./src/profiles.ts"
+    },
     "./fixtures": {
       "types": "./src/fixtures.ts",
       "default": "./src/fixtures.ts"

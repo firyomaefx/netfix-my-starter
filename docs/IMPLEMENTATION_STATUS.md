@@ -1,7 +1,7 @@
 # Implementation status
 
-Last updated: 2026-12-26 (final verification after Step 5 documentation/CI pass)
-Repository: `netfix-my-starter` — not yet a Git repository; nothing committed or deployed.
+Last updated: 2026-12-26 (Milestone 7 verified: build, 85 unit, 35 Worker, 10 E2E, audit 0 vulnerabilities)
+Repository: `netfix-my-starter` - local Git repository active; baseline commit `178cb12` is retained. Milestone 7 changes are currently uncommitted; nothing is deployed or pushed.
 Master source of truth: [`docs/MASTER_SPEC.md`](MASTER_SPEC.md).
 
 ## 1. Plain-language status
@@ -24,7 +24,7 @@ What is deliberately absent: real internet measurement, payments/checkout, accou
 | Phase | Status | Evidence and limits |
 |---|---|---|
 | **Phase 0 — Foundation and decisions** | **Implemented and locally verified.** Gate met locally. Staging deploy was not requested or authorized and was not performed. | ADRs 0001–0004; npm workspaces monorepo; shared constants/prices/dates/schemas; Hono API health + network-context; bilingual mobile-first UI shell/home; Terraform pinned skeleton with three environments; CI workflow; README, docs, `.env.example`, `.gitignore`; local app/API run and tests pass; no secrets found by pattern scan; no paid resource. |
-| **Phase 1 — Real free diagnostics vertical slice** | **Partial — local vertical slice complete; real internet measurement blocked.** | Done: wizard/context/consent, manual model input, D1 migration, anonymous hashed-token sessions, deterministic rules, free guidance, honest missing/error/cancel states, loopback-only dev probe with budgets/labels, cancellation, report persistence, fail-closed checkout. Not done: real authorized internet measurement (no endpoint/provider approved), real-device/real-connection test, lab-verified fixes, real staging site for owner's phone. The Phase 1 gate's "real test on an authorized connection" is **not met**. |
+| **Phase 1 - Real free diagnostics vertical slice** | **Partial - local vertical slice complete; real internet measurement blocked.** | Done: wizard/context/consent, manual model input, D1 migrations, anonymous hashed-token sessions, deterministic rules, free guidance, legacy loopback probe, ticket-governed `http-meter-v2` profiles, atomic D1 byte/request accounting, replay protection, cancellation/error/confidence labels, report persistence and fail-closed checkout. Not done: real authorized internet measurement (no endpoint/provider approved), real-device/real-connection validation, lab-verified fixes and a real staging site. The Phase 1 gate's "real test on an authorized connection" is **not met**. |
 | Phase 2 — Device intelligence and safe fix library | **Not started beyond seed catalogs.** | 8 unverified provider listings, 8 unverified device listings, empty fix catalog. No automatic identification, photo OCR, AI adapter or verified guides. |
 | Phase 3 — Accounts, licensing and sandbox commerce | **Not started.** | No auth/OTP, licensing, entitlements, offers, Billplz sandbox, webhooks, receipts or renewals. Price/date/tax pure functions exist and are tested. |
 | Phase 4 — Guided optimization, verification and guarantee | **Not started.** | No walkthroughs, before/after trials, evidence export, refund queue or retention tooling. |
@@ -112,7 +112,17 @@ Environment: Windows, PowerShell, Node **v24.13.1**, npm **11.15.0**, working di
   - `terraform fmt -check -recursive infrastructure` → exit 0. `init -backend=false` + `validate` → `Success! The configuration is valid.` for all three roots. `plan -input=false -lock=false` in development with defaults → only output `environment = "development"`, **no infrastructure changes**. No `apply`, no credentials used, no state backend.
 - CI workflow `.github/workflows/ci.yml`: two jobs (`app`, `infrastructure`), triggers push to main and pull requests, `permissions: contents: read`, `CI: true`, pinned actions by full SHA (checkout v7.0.1, setup-node v7.2.0, setup-terraform v4.0.1), Node 24, Terraform 1.17.3. App job: `npm ci`, `npm audit --audit-level=high`, `npm run build`, `npm run db:migrate:local`, Playwright install + `npm run test:e2e`. Infrastructure job: `terraform fmt -check -recursive`, then per-env `init -backend=false -lockfile=readonly` and `validate`. No secrets, no deploy, no apply. YAML parsed successfully with Python PyYAML; **not executed on GitHub** yet.
 
-### Milestone 6 — Documentation and final hardening
+### Milestone 7 - Ticket-governed adaptive meter and provider research
+
+- Added eight versioned `http-meter-v2` profiles and the adaptive meter engine. Quick, free, advanced, full 5G, home Wi-Fi, 4G/5G, gaming latency and stability budgets are frozen and server-validated.
+- Added migration `0002_measurement_tickets.sql`; tickets store only token hashes and maintain server-observed download, upload, ping and request counters.
+- Added ticket issuance, ticket-authenticated ping/download/upload routes, atomic per-ticket reservations, session and client rate budgets, replay protection and server-observed result snapshots.
+- Updated the local UI to issue a server ticket and run the quick profile through `http-meter-v2` loopback. The UI still labels every result as local-only and never unlocks payment.
+- Added 12 unit tests for profiles and the synthetic meter plus 11 Worker meter integration tests. In-process authorized-origin tests do not contact a real endpoint.
+- Added `docs/MEASUREMENT_INFRASTRUCTURE.md` and ADR 0005. Research compared own Cloudflare endpoints, LibreSpeed, the Cloudflare speedtest SDK/hosted service, M-Lab and Ookla. Own Cloudflare endpoints are the current engineering recommendation, but no provider, account, deployment or paid resource is enabled.
+- Real internet measurement is still blocked by owner approval, endpoint validation and privacy/cost review.
+
+### Milestone 6 - Documentation and final hardening
 
 - Rewrote `README.md`, `infrastructure/README.md`.
 - Added `docs/ARCHITECTURE.md`, `docs/API.md`, `docs/MEASUREMENT_PROTOCOL.md`, `docs/SECURITY.md`, `docs/TEST_MATRIX.md`, `docs/LEGAL_DRAFTS.md` and ADRs 0001–0004.
@@ -187,7 +197,7 @@ Environment: Windows, PowerShell, Node **v24.13.1**, npm **11.15.0**, working di
 ## 8. Exact next steps (in order)
 
 1. **Owner review of this milestone.** Open the local site at `http://127.0.0.1:5173` (or run `npm run dev`) and read `README.md`, `docs/MEASUREMENT_PROTOCOL.md`, `docs/SECURITY.md`, `docs/LEGAL_DRAFTS.md`. Report any UI/copy or behaviour gaps.
-2. **Decide the measurement path.** Either (a) approve and secure an authorized measurement endpoint/provider with cost and privacy review, then implement server-enforced `authorized-internet` support and tests; or (b) keep real internet measurement disabled for now and proceed with Phase 2 catalog/fix work. Do not fake results either way.
+2. **Decide the measurement path.** Review `docs/MEASUREMENT_INFRASTRUCTURE.md` and ADR 0005. To enable real measurement, approve an authorized own-Worker staging endpoint and cost/privacy terms; configure the three runtime variables only in that reviewed environment; then perform real-device and controlled-network validation. Do not fake results or use loopback data as internet evidence.
 3. **Optional: initialize Git and run CI.** Create a private repository, commit, push, confirm both CI jobs pass on Linux. Fix any Linux-only `cf`/Playwright issues revealed.
 4. **Phase 2 preparation (no payment):**
    - Expand provider/device catalog with sourced, reviewed entries where feasible; keep unverified seeds labelled.

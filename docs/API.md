@@ -2,11 +2,11 @@
 
 Base URL locally: `http://127.0.0.1:5173`. All API routes live under `/api/*` and return JSON except the binary local download probe.
 
-Status: implemented and covered by Worker integration tests unless marked otherwise. This is **not** a production commerce API: checkout is closed and authorized internet measurement is unavailable.
+Status: implemented and covered by Worker integration tests unless marked otherwise. This is **not** a production commerce API: checkout is closed. Authorized internet measurement is implemented behind an explicit runtime gate but **not configured, hosted or validated**; the default runtime is disabled/local-only. Ticket-governed meter routes and profiles are documented below.
 
 ## Conventions
 
-- Content type: `application/json; charset=UTF-8` for JSON requests. Bodies larger than 32 KiB (JSON) or 16 KiB (test-result submission) are rejected with `413 payload_too_large`.
+- Content type: `application/json; charset=UTF-8` for JSON requests. JSON bodies are capped at 32 KiB generally, ticket requests at 2 KiB, and legacy test-result submissions at 16 KiB; oversized bodies return `413 payload_too_large`. Ticket-governed `http-meter-v2` submissions may be up to 310,000,000 bytes in schema terms, but the actual byte values are bounded by the ticket ledger.
 - Anonymous session auth: `Authorization: Bearer nfx_anon_…`. The token is returned only at session creation. Only its SHA-256 hash is stored. A missing, wrong, expired or unknown session token returns `404 session_not_found` (no distinction, to avoid ID enumeration).
 - Same-origin: if an `Origin` header is present it must equal the Worker origin exactly. Otherwise `403 cross_origin_rejected`.
 - Response headers on `/api/*`: `X-Request-Id`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, `Permissions-Policy: camera=(), microphone=(), geolocation=()` and default `Cache-Control: no-store` (probe download explicitly sets `no-store`).
@@ -23,15 +23,15 @@ Status: implemented and covered by Worker integration tests unless marked otherw
 }
 ```
 
-- Version constants (current): `APP_VERSION=0.2.0`, `RULES_VERSION=rules-1.0.0`, `CONSENT_VERSION=2026-12-26.v1`, `NOTICE_VERSION=2026-12-26.v1`, `MEASUREMENT_ADAPTER_VERSION=http-probe-1.0.0`.
+- Version constants (current): `APP_VERSION=0.2.0`, `RULES_VERSION=rules-1.0.0`, `CONSENT_VERSION=2026-12-26.v1`, `NOTICE_VERSION=2026-12-26.v1`, legacy `MEASUREMENT_ADAPTER_VERSION=http-probe-1.0.0`, ticket meter `HTTP_METER_METHOD=http-meter-v2` and `HTTP_METER_ADAPTER_VERSION=http-meter-2.0.0`.
 
 ## Gates and fail-closed middleware
 
 | Gate | Behaviour |
 |---|---|
 | Commerce kill switch | Any `/api/*` path segment matching `checkout`, `pay`, `payment(s)` or `billing` returns `403 checkout_disabled`. Applies before route matching. |
-| Authorized internet measurement | `POST …/test-results` with `scope: "authorized-internet"` always returns `403 authorized_internet_measurement_unavailable`. Health always reports `internetMeasurementEnabled: false`. |
-| Local development probes | `/api/measure/*` and local `test-results` require `LOCAL_MEASUREMENTS` binding `"true"` **and** loopback host (`127.0.0.1`, `localhost`, `::1`, `[::1]`). Otherwise `403 local_measurements_disabled`. Deployment config never sets it. |
+| Authorized internet measurement | Disabled unless `MEASUREMENT_INTERNET_ENABLED=true`, a valid `MEASUREMENT_PROVIDER_ID`, and a bare HTTPS `MEASUREMENT_ENDPOINT_ORIGIN` exactly matching the request origin. `MEASUREMENT_MODE` cannot enable it. Disabled tickets return `403 measurement_unavailable`; legacy authorized submissions return `403 authorized_internet_measurement_unavailable`; health reports `internetMeasurementEnabled: false`. |
+| Local development probes | Legacy `/api/measure/{ping,download,upload}` and local `test-results` require `LOCAL_MEASUREMENTS` binding `"true"` **and** loopback host (`127.0.0.1`, `localhost`, `::1`, `[::1]`); otherwise `403 local_measurements_disabled`. Ticket-governed `/api/measure/v1/*`, ticket issuance and meter result submission resolve a runtime: loopback + `LOCAL_MEASUREMENTS=true` gives `local-development`; the explicit HTTPS configuration gives `authorized-internet`; otherwise `403 measurement_unavailable`. Deployment config never sets local mode. |
 | Checkout enablement | `checkoutEnabled` is hard-coded `false` in API logic; the environment variable cannot open it. Eligibility additionally fails closed in the rule engine. |
 
 ## Rate limits (D1 fixed window, 10 minutes)
@@ -40,6 +40,7 @@ Status: implemented and covered by Worker integration tests unless marked otherw
 |---|---|---|
 | Session creation | 30 / 10 min | `cf-connecting-ip`, else first `x-forwarded-for` value, else `local` |
 | Session writes (context, identify, test-results, analyze) | 90 / 10 min | Same |
+| Measurement ticket issuance | 12 / 10 min | Same |
 
 Exceeding a limit returns `429 rate_limited` with `Retry-After` header and `details.retryAfterSeconds`. Rate-limit rows store only scope + coarse client key + window index + count, with an expiry (cleaned opportunistically).
 
@@ -62,9 +63,13 @@ No auth. Example local response (2026-12-26, loopback with `.dev.vars`):
   "measurement": {
     "internetMeasurementEnabled": false,
     "authorizedEndpointConfigured": false,
+    "authorizedOriginConfigured": false,
     "localDevelopmentEnabled": true,
     "scope": "local-development",
-    "reason": "authorized_internet_endpoint_not_configured"
+    "reason": "authorized_internet_endpoint_not_configured",
+    "meterMethod": "http-meter-v2",
+    "meterVersion": "http-meter-2.0.0",
+    "profiles": ["eight public profile summaries with id, version, mode, byte ranges, consent, maxConfidence"]
   },
   "checkoutEnabled": false,
   "paymentsKillSwitch": "closed",

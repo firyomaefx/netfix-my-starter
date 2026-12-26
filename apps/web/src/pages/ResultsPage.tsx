@@ -240,6 +240,13 @@ function MeasurementCard({ measurement, locale }: { measurement: MeasurementReco
           <p>
             {t('results.measurement.loadedRtt')}: {m.loadedRttMs !== null && m.loadedRttMs !== undefined ? `${m.loadedRttMs.toFixed(2)} ms` : t('results.measurement.noValue')}
           </p>
+          {measurement.quality.throughputConfidence ? (
+            <p>
+              {t('results.measurement.confidence', {
+                value: t(`confidence.${measurement.quality.throughputConfidence}`),
+              })}
+            </p>
+          ) : null}
           <p>{t('results.measurement.received', { time: formatDateTime(measurement.receivedAt, locale) })}</p>
           <div className="flex flex-wrap gap-1.5 pt-1">
             {measurement.quality.flags.map((flag) => (

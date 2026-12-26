@@ -3,13 +3,17 @@ import {
   APP_NAME,
   APP_VERSION,
   CONSENT_VERSION,
+  HTTP_METER_ADAPTER_VERSION,
+  HTTP_METER_METHOD,
   LIMITS,
   MAX_MEASUREMENT_BUDGET_BYTES,
+  MAX_SESSION_MEASUREMENT_BYTES,
   MEASUREMENT_ADAPTER_VERSION,
   NOTICE_VERSION,
   PHASE,
   PRODUCTS,
   RULES_VERSION,
+  createMeasurementTicketSchema,
   createSessionSchema,
   identifySchema,
   isProductId,
@@ -24,7 +28,19 @@ import {
   type ProviderInput,
   type ProviderSource,
   type Symptom,
+  type SubmitTestResultInput,
+  type TestMetricsInput,
+  type TestQualityInput,
+  type ThroughputConfidence,
 } from '@netfix/shared';
+import {
+  PING_ALLOWANCE_BYTES,
+  buildTicketLimits,
+  computeThroughputConfidence,
+  getMeasurementProfile,
+  publicProfileSummaries,
+  validateProfiles,
+} from '@netfix/measurement/profiles';
 import {
   diagnose,
   type ComparisonObservations,
@@ -44,8 +60,22 @@ import {
   type RunRow,
   type SessionRow,
 } from './db';
-import { localProbeAllowed, type AppEnv } from './env';
-import { parseJsonBody, readBytesLimited, sendError } from './http';
+import { authorizedInternetOrigin, localProbeAllowed, resolveMeasurementRuntime, type AppEnv } from './env';
+import { drainBytesLimited, parseJsonBody, readBytesLimited, sendError } from './http';
+import {
+  findTicketByToken,
+  profileForTicket,
+  publicTicket,
+  reserveDownload,
+  reservePing,
+  reserveUpload,
+  serverObservation,
+  ticketExpiryIso,
+  ticketLimitsFromRow,
+  ticketUnavailableCode,
+  type ServerObservation,
+  type TicketRow,
+} from './meter';
 import {
   approvedFixScopes,
   DEVICE_CATALOG,
@@ -58,8 +88,10 @@ import { estimateNetworkContext, readCfMetadata } from './network-context';
 import {
   clientKey,
   extractBearerToken,
+  extractTicketToken,
   generateId,
   generateSessionToken,
+  generateTicketToken,
   sha256Hex,
   timingSafeEqualStrings,
 } from './security';
@@ -212,7 +244,81 @@ function randomPayload(bytes: number): Uint8Array {
   return out;
 }
 
+/**
+ * Streams a non-compressible random block without buffering the full payload in memory.
+ * A small random block is sliced per pull; the queue stays bounded by the stream consumer.
+ */
+function randomByteStream(totalBytes: number): ReadableStream<Uint8Array> {
+  const block = randomPayload(Math.min(65_536, totalBytes));
+  let remaining = totalBytes;
+  return new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (remaining <= 0) {
+        controller.close();
+        return;
+      }
+      const size = Math.min(block.byteLength, remaining);
+      remaining -= size;
+      controller.enqueue(block.slice(0, size));
+    },
+  });
+}
+
+function sendTicketUnavailable(c: Context<AppEnv>, row: TicketRow, nowIso: string): Response {
+  const { code, status } = ticketUnavailableCode(row, nowIso);
+  const messages: Record<string, string> = {
+    ticket_already_used: 'This measurement ticket has already been submitted.',
+    ticket_cancelled: 'This measurement ticket was cancelled.',
+    ticket_expired: 'This measurement ticket has expired. Start a new test.',
+    ticket_allowance_exhausted: 'This measurement ticket has reached its transfer or request allowance.',
+  };
+  return sendError(c, status, code, messages[code] ?? 'This measurement ticket cannot be used.');
+}
+
+type TicketRequestContext = {
+  ticket: TicketRow;
+  token: string;
+  runtime: NonNullable<ReturnType<typeof resolveMeasurementRuntime>>;
+  nowIso: string;
+};
+
+/** Validates runtime gate, ticket possession, scope, provider, status and freshness. */
+async function resolveTicketRequest(c: Context<AppEnv>): Promise<TicketRequestContext | Response> {
+  const runtime = resolveMeasurementRuntime(c.env, c.req.raw);
+  if (!runtime) {
+    return sendError(
+      c,
+      403,
+      'measurement_unavailable',
+      'Measurement is disabled until an authorized endpoint is configured for this origin.',
+    );
+  }
+  const token = extractTicketToken(c.req.header('x-netfix-ticket'));
+  if (!token) {
+    return sendError(c, 401, 'ticket_required', 'A valid measurement ticket is required.');
+  }
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  const hash = await sha256Hex(token);
+  const row = await findTicketByToken(c.env.DB, hash);
+  if (!row) return sendError(c, 403, 'ticket_invalid', 'This measurement ticket is not valid.');
+  if (row.method !== HTTP_METER_METHOD || row.adapter_version !== HTTP_METER_ADAPTER_VERSION) {
+    return sendError(c, 403, 'ticket_invalid', 'This measurement ticket is not valid.');
+  }
+  if (row.scope !== runtime.scope || row.provider_id !== runtime.providerId) {
+    return sendError(c, 403, 'ticket_invalid', 'This measurement ticket is not valid for this endpoint.');
+  }
+  if (row.status === 'active' && row.expires_at <= nowIso) {
+    await c.env.DB.prepare(`UPDATE measurement_tickets SET status = 'expired' WHERE id = ?1 AND status = 'active'`).bind(row.id).run();
+    return sendTicketUnavailable(c, { ...row, status: 'expired' }, nowIso);
+  }
+  if (row.status !== 'active') return sendTicketUnavailable(c, row, nowIso);
+  return { ticket: row, token, runtime, nowIso };
+}
+
 export function createApp() {
+  const profileProblems = validateProfiles();
+  if (profileProblems.length > 0) throw new Error(`Invalid measurement profiles: ${profileProblems.join('; ')}`);
   const app = new Hono<AppEnv>();
 
   // ---- Cross-cutting API middleware -------------------------------------------------------
@@ -261,6 +367,9 @@ export function createApp() {
   // ---- Health and network context ---------------------------------------------------------
   const health = (c: Context<AppEnv>) => {
     const localEnabled = localProbeAllowed(c.env, c.req.raw);
+    const authorized = authorizedInternetOrigin(c.env);
+    const runtime = resolveMeasurementRuntime(c.env, c.req.raw);
+    const internetEnabled = runtime?.scope === 'authorized-internet';
     return c.json({
       status: 'ok',
       app: APP_NAME,
@@ -271,11 +380,15 @@ export function createApp() {
       consentVersion: CONSENT_VERSION,
       noticeVersion: NOTICE_VERSION,
       measurement: {
-        internetMeasurementEnabled: false,
-        authorizedEndpointConfigured: false,
+        internetMeasurementEnabled: internetEnabled,
+        authorizedEndpointConfigured: internetEnabled,
+        authorizedOriginConfigured: authorized !== null,
         localDevelopmentEnabled: localEnabled,
-        scope: localEnabled ? 'local-development' : 'disabled',
-        reason: 'authorized_internet_endpoint_not_configured',
+        scope: internetEnabled ? 'authorized-internet' : localEnabled ? 'local-development' : 'disabled',
+        reason: internetEnabled ? 'authorized_endpoint_configured' : 'authorized_internet_endpoint_not_configured',
+        meterMethod: HTTP_METER_METHOD,
+        meterVersion: HTTP_METER_ADAPTER_VERSION,
+        profiles: publicProfileSummaries(),
       },
       checkoutEnabled: false,
       paymentsKillSwitch: 'closed',
@@ -517,6 +630,330 @@ export function createApp() {
     return c.json({ session: toPublicSession(updated) });
   });
 
+  // ---- Measurement tickets (capability for one profile run, hard server limits) -----------
+  app.post('/api/v1/diagnostic-sessions/:id/measurement-tickets', async (c) => {
+    const limited = await enforceRateLimit(c, 'measurement-ticket', LIMITS.measurementTicketLimitPerTenMinutes);
+    if (limited) return limited;
+    const row = await loadOwnedSession(c);
+    if (!row) return sessionNotFound(c);
+
+    const parsed = await parseJsonBody(c.req.raw, createMeasurementTicketSchema, 2048);
+    if (!parsed.ok) return sendError(c, parsed.status, parsed.code, parsed.message, parsed.details);
+    const profile = getMeasurementProfile(parsed.data.profileId);
+    if (!profile) return sendError(c, 400, 'unknown_profile', 'Unknown measurement profile.');
+    if (profile.consent === 'explicit' && parsed.data.explicitConsent !== true) {
+      return sendError(
+        c,
+        400,
+        'explicit_consent_required',
+        'This profile can use significant mobile or broadband data. Explicit confirmation is required before a ticket is issued.',
+        { profileId: profile.id, maxBytes: profile.maxBytes, consent: profile.consent },
+      );
+    }
+    const runtime = resolveMeasurementRuntime(c.env, c.req.raw);
+    if (!runtime) {
+      return sendError(
+        c,
+        403,
+        'measurement_unavailable',
+        'Internet measurement is disabled until an authorized endpoint is configured for this origin.',
+      );
+    }
+
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const limits = buildTicketLimits(profile);
+    const agg = await c.env.DB.prepare(
+      'SELECT COUNT(*) AS n, COALESCE(SUM(max_download_bytes + max_upload_bytes), 0) AS total FROM measurement_tickets WHERE session_id = ?1',
+    )
+      .bind(row.id)
+      .first<{ n: number; total: number }>();
+    if ((agg?.n ?? 0) >= LIMITS.maxMeasurementTicketsPerSession) {
+      return sendError(c, 429, 'session_test_limit_reached', 'This session has reached its measurement ticket limit.');
+    }
+    if ((agg?.total ?? 0) + limits.budgetBytes > MAX_SESSION_MEASUREMENT_BYTES) {
+      return sendError(
+        c,
+        429,
+        'session_measurement_budget_exhausted',
+        'This session has reached its cumulative measurement data budget.',
+      );
+    }
+
+    const id = generateId();
+    const token = generateTicketToken();
+    const tokenHash = await sha256Hex(token);
+    const expiresAt = ticketExpiryIso(profile, nowMs);
+    await c.env.DB.batch([
+      c.env.DB.prepare(`UPDATE measurement_tickets SET status = 'expired' WHERE session_id = ?1 AND status = 'active' AND expires_at <= ?2`).bind(
+        row.id,
+        nowIso,
+      ),
+      c.env.DB.prepare(
+        `INSERT INTO measurement_tickets
+          (id, session_id, token_hash, scope, provider_id, profile_id, profile_version, method, adapter_version,
+           max_download_bytes, max_upload_bytes, budget_bytes, max_ping_requests, max_download_requests,
+           max_upload_requests, max_download_request_bytes, max_upload_request_bytes, status, issued_at, expires_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, 'active', ?18, ?19)`,
+      ).bind(
+        id,
+        row.id,
+        tokenHash,
+        runtime.scope,
+        runtime.providerId,
+        profile.id,
+        profile.version,
+        HTTP_METER_METHOD,
+        HTTP_METER_ADAPTER_VERSION,
+        limits.downloadBytes,
+        limits.uploadBytes,
+        limits.budgetBytes,
+        limits.pingRequests,
+        limits.downloadRequests,
+        limits.uploadRequests,
+        limits.maxDownloadRequestBytes,
+        limits.maxUploadRequestBytes,
+        nowIso,
+        expiresAt,
+      ),
+    ]);
+    const created = await c.env.DB.prepare('SELECT * FROM measurement_tickets WHERE id = ?1').bind(id).first<TicketRow>();
+    if (!created) return sendError(c, 500, 'ticket_create_failed', 'The measurement ticket could not be created.');
+    const origin = new URL(c.req.url).origin;
+    return c.json({ ticket: publicTicket(created, token, origin, profile) }, 201);
+  });
+
+  /**
+   * Ticket-governed result submission (http-meter-v2). Provenance, quality labels, confidence
+   * and accepted byte ranges are computed or checked server-side against the ticket ledger.
+   */
+  const submitMeterResult = async (c: Context<AppEnv>, session: SessionRow, input: SubmitTestResultInput): Promise<Response> => {
+    const authorizedDisabled = () =>
+      sendError(
+        c,
+        403,
+        'authorized_internet_measurement_unavailable',
+        'Internet measurements are disabled until an independently verified, authorized measurement endpoint is configured.',
+      );
+    if (input.method !== HTTP_METER_METHOD || input.adapterVersion !== HTTP_METER_ADAPTER_VERSION) {
+      return sendError(c, 400, 'unsupported_adapter', 'Ticket-governed results must use the documented http-meter-v2 adapter.');
+    }
+    if (!input.ticketId || !input.profileId || !input.profileVersion) {
+      return sendError(c, 400, 'invalid_ticket_submission', 'ticketId, profileId and profileVersion are required for meter results.');
+    }
+    const ticket = await c.env.DB.prepare('SELECT * FROM measurement_tickets WHERE id = ?1').bind(input.ticketId).first<TicketRow>();
+    if (!ticket) return sendError(c, 403, 'ticket_invalid', 'This measurement ticket is not valid.');
+    if (ticket.session_id !== session.id) return sendError(c, 403, 'ticket_invalid', 'This measurement ticket does not belong to this session.');
+
+    const runtime = resolveMeasurementRuntime(c.env, c.req.raw);
+    if (!runtime) {
+      if (ticket.scope === 'authorized-internet') return authorizedDisabled();
+      return sendError(c, 403, 'measurement_unavailable', 'Measurement is disabled for this endpoint.');
+    }
+    if (runtime.scope !== ticket.scope || runtime.providerId !== ticket.provider_id) {
+      if (ticket.scope === 'authorized-internet') return authorizedDisabled();
+      return sendError(c, 403, 'measurement_unavailable', 'Measurement is disabled for this endpoint.');
+    }
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    if (ticket.status !== 'active') return sendTicketUnavailable(c, ticket, nowIso);
+    if (ticket.expires_at <= nowIso) {
+      await c.env.DB.prepare(`UPDATE measurement_tickets SET status = 'expired' WHERE id = ?1 AND status = 'active'`).bind(ticket.id).run();
+      return sendTicketUnavailable(c, { ...ticket, status: 'expired' }, nowIso);
+    }
+    if (
+      ticket.method !== HTTP_METER_METHOD ||
+      ticket.adapter_version !== HTTP_METER_ADAPTER_VERSION ||
+      input.scope !== ticket.scope ||
+      input.profileId !== ticket.profile_id ||
+      input.profileVersion !== ticket.profile_version ||
+      input.budgetBytes !== ticket.budget_bytes
+    ) {
+      return sendError(c, 400, 'ticket_mismatch', 'The submitted result does not match the issued measurement ticket.');
+    }
+    const profile = profileForTicket(ticket);
+    if (!profile) return sendError(c, 400, 'ticket_mismatch', 'The ticket profile version is not supported by this server.');
+    const snapshotLimits = buildTicketLimits(profile);
+    if (
+      snapshotLimits.downloadBytes !== ticket.max_download_bytes ||
+      snapshotLimits.uploadBytes !== ticket.max_upload_bytes ||
+      snapshotLimits.pingRequests !== ticket.max_ping_requests
+    ) {
+      return sendError(c, 500, 'ticket_profile_mismatch', 'The measurement profile configuration no longer matches this ticket.');
+    }
+
+    const { metrics, quality } = input;
+    const completed = quality.complete === true && !quality.cancelled && !quality.timedOut;
+    if (quality.complete && (quality.cancelled || quality.timedOut || quality.inconclusive === true)) {
+      return sendError(c, 400, 'invalid_quality', 'A cancelled, timed-out or inconclusive test cannot be complete.');
+    }
+    if (
+      (metrics.downloadSampleCount === 0 && metrics.downloadMbps !== null) ||
+      (metrics.uploadSampleCount === 0 && metrics.uploadMbps !== null) ||
+      (metrics.idleRttSampleCount === 0 && metrics.httpRttMs !== null)
+    ) {
+      return sendError(c, 400, 'invalid_metrics', 'A metric cannot be reported without at least one sample.');
+    }
+    if (quality.complete) {
+      if (profile.mode === 'stability') {
+        const minimumProbes = Math.min(3, profile.stability?.maxProbes ?? 3);
+        if (
+          metrics.httpRttMs === null ||
+          metrics.idleRttSampleCount < minimumProbes ||
+          metrics.downloadMbps !== null ||
+          metrics.uploadMbps !== null
+        ) {
+          return sendError(c, 400, 'invalid_metrics', 'A complete stability result needs at least three latency samples and no throughput claim.');
+        }
+      } else if (
+        metrics.downloadMbps === null ||
+        metrics.uploadMbps === null ||
+        metrics.httpRttMs === null ||
+        metrics.downloadSampleCount < 1 ||
+        metrics.uploadSampleCount < 1 ||
+        metrics.idleRttSampleCount < 1
+      ) {
+        return sendError(c, 400, 'invalid_metrics', 'A complete throughput result needs download, upload, latency and sample counts.');
+      }
+    }
+
+    // The ticket ledger, not the browser, bounds accepted bytes.
+    if (input.bytesDownloaded > ticket.used_download_bytes || input.bytesUploaded > ticket.used_upload_bytes) {
+      return sendError(c, 400, 'bytes_exceed_server_observation', 'Reported transfer bytes exceed what the measurement endpoint observed for this ticket.');
+    }
+    if (input.bytesDownloaded + input.bytesUploaded > ticket.budget_bytes) {
+      return sendError(c, 400, 'budget_exceeded', 'Measured bytes exceed the ticket data budget.');
+    }
+    // Cross-field plausibility: a throughput number requires bytes and samples behind it.
+    if (metrics.downloadMbps !== null && metrics.downloadMbps > 0 && input.bytesDownloaded === 0) {
+      return sendError(c, 400, 'invalid_metrics', 'A download throughput value requires observed download bytes.');
+    }
+    if (metrics.uploadMbps !== null && metrics.uploadMbps > 0 && input.bytesUploaded === 0) {
+      return sendError(c, 400, 'invalid_metrics', 'An upload throughput value requires observed upload bytes.');
+    }
+    if (
+      metrics.loadedRttSampleCount !== undefined &&
+      (metrics.loadedRttSampleCount > 0) !== (metrics.loadedRttMs !== null && metrics.loadedRttMs !== undefined)
+    ) {
+      return sendError(c, 400, 'invalid_metrics', 'Loaded latency needs both a median value and a positive sample count.');
+    }
+    if (profile.mode === 'stability' && (metrics.downloadMbps !== null || metrics.uploadMbps !== null)) {
+      return sendError(c, 400, 'invalid_metrics', 'A stability test does not report throughput.');
+    }
+    if (input.clientStartedAt && input.clientFinishedAt) {
+      const started = Date.parse(input.clientStartedAt);
+      const finished = Date.parse(input.clientFinishedAt);
+      if (
+        Number.isNaN(started) ||
+        Number.isNaN(finished) ||
+        finished < started ||
+        finished - started > 15 * 60 * 1000 ||
+        finished > nowMs + 5 * 60 * 1000 ||
+        nowMs - finished > 15 * 60 * 1000
+      ) {
+        return sendError(c, 400, 'implausible_timestamps', 'Client timestamps are inconsistent with this test session.');
+      }
+    }
+
+    const serverMetrics: TestMetricsInput & { loadedDownloadRttMs: number | null; loadedUploadRttMs: number | null; packetLossPercent: null; loadedRttSampleCount: number } = {
+      downloadMbps: metrics.downloadMbps,
+      uploadMbps: metrics.uploadMbps,
+      httpRttMs: metrics.httpRttMs,
+      httpVariationMs: metrics.httpVariationMs,
+      loadedRttMs: metrics.loadedRttMs ?? null,
+      loadedDownloadRttMs: metrics.loadedDownloadRttMs ?? null,
+      loadedUploadRttMs: metrics.loadedUploadRttMs ?? null,
+      // HTTP timing cannot measure packet loss. The field is always null, never 0%.
+      packetLossPercent: null,
+      idleRttSampleCount: metrics.idleRttSampleCount,
+      loadedRttSampleCount: metrics.loadedRttSampleCount ?? 0,
+      downloadSampleCount: metrics.downloadSampleCount,
+      uploadSampleCount: metrics.uploadSampleCount,
+    };
+
+    const confidence: ThroughputConfidence = computeThroughputConfidence(profile, {
+      complete: completed,
+      downloadMbps: metrics.downloadMbps,
+      uploadMbps: metrics.uploadMbps,
+      downloadSampleCount: metrics.downloadSampleCount,
+      uploadSampleCount: metrics.uploadSampleCount,
+      bytesDownloaded: input.bytesDownloaded,
+      bytesUploaded: input.bytesUploaded,
+      flags: quality.flags,
+    });
+    const serverFlags: string[] = [];
+    if (ticket.scope === 'local-development') serverFlags.push('local_host_only', 'not_internet_performance');
+    if (!completed) serverFlags.push('incomplete');
+    if (quality.inconclusive === true) serverFlags.push('inconclusive');
+    serverFlags.push('packet_loss_not_measured');
+    // Profile-level labels (screening budget, foreground-only, endpoint-latency proxy) are
+    // enforced by the server so a client cannot drop them.
+    for (const flag of profile.flags) serverFlags.push(flag);
+    if ((metrics.downloadMbps !== null || metrics.uploadMbps !== null) && confidence !== 'high') {
+      serverFlags.push('throughput_estimate_not_max_speed');
+    }
+    const flags = [...new Set([...serverFlags, ...quality.flags])].slice(0, 12);
+    const serverQuality: TestQualityInput = {
+      complete: completed,
+      cancelled: quality.cancelled,
+      timedOut: quality.timedOut,
+      inconclusive: quality.inconclusive === true,
+      throughputConfidence: confidence,
+      interruptionCount: quality.interruptionCount ?? 0,
+      flags,
+    };
+
+    // One-use completion claim. Only one concurrent submission can win this transition.
+    const measurementId = generateId();
+    const finalize = await c.env.DB.prepare(
+      `UPDATE measurement_tickets
+       SET status = 'completed', completed_at = ?2
+       WHERE id = ?1 AND session_id = ?3 AND status = 'active' AND expires_at > ?2`,
+    )
+      .bind(ticket.id, nowIso, session.id)
+      .run();
+    if ((finalize.meta?.changes ?? 0) !== 1) {
+      const fresh = await c.env.DB.prepare('SELECT * FROM measurement_tickets WHERE id = ?1').bind(ticket.id).first<TicketRow>();
+      return sendTicketUnavailable(c, fresh ?? ticket, nowIso);
+    }
+
+    // Re-read after the one-use claim so the snapshot includes any reservation that landed
+    // between the validation read and completion.
+    const claimed = await c.env.DB.prepare('SELECT * FROM measurement_tickets WHERE id = ?1').bind(ticket.id).first<TicketRow>();
+    const observation: ServerObservation = serverObservation(claimed ?? ticket, runtime.endpointOrigin, nowIso);
+    await c.env.DB.batch([
+      c.env.DB.prepare(
+        `INSERT INTO measurement_results
+          (id, session_id, scope, provenance, method, adapter_version, metrics_json, quality_json,
+           bytes_downloaded, bytes_uploaded, budget_bytes, client_started_at, client_finished_at, received_at,
+           ticket_id, server_observation_json)
+         VALUES (?1, ?2, ?3, 'browser_reported', ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)`,
+      ).bind(
+        measurementId,
+        session.id,
+        ticket.scope,
+        HTTP_METER_METHOD,
+        HTTP_METER_ADAPTER_VERSION,
+        JSON.stringify(serverMetrics),
+        JSON.stringify(serverQuality),
+        input.bytesDownloaded,
+        input.bytesUploaded,
+        ticket.budget_bytes,
+        input.clientStartedAt ?? null,
+        input.clientFinishedAt ?? null,
+        nowIso,
+        ticket.id,
+        JSON.stringify(observation),
+      ),
+      ...(await buildInvalidateStatements(c.env.DB, session.id, nowIso)),
+      c.env.DB.prepare('UPDATE measurement_tickets SET result_measurement_id = ?2 WHERE id = ?1').bind(ticket.id, measurementId),
+    ]);
+
+    const stored = await c.env.DB.prepare('SELECT * FROM measurement_results WHERE id = ?1').bind(measurementId).first<MeasurementRow>();
+    if (!stored) return sendError(c, 500, 'measurement_persist_failed', 'The measurement could not be stored.');
+    return c.json({ measurement: toPublicMeasurement(stored) }, 201);
+  };
+
   // ---- Measurement evidence submission (gated) --------------------------------------------
   app.post('/api/v1/diagnostic-sessions/:id/test-results', async (c) => {
     const limited = await enforceRateLimit(c, 'session-write', LIMITS.sessionWriteLimitPerTenMinutes);
@@ -527,6 +964,12 @@ export function createApp() {
     const parsed = await parseJsonBody(c.req.raw, submitTestResultSchema, LIMITS.maxMeasurementBodyBytes);
     if (!parsed.ok) return sendError(c, parsed.status, parsed.code, parsed.message, parsed.details);
     const input = parsed.data;
+
+    // Ticket-governed adaptive meter submissions carry their own scope validation and
+    // server-side ledger checks. Legacy loopback submissions continue below.
+    if (input.method === HTTP_METER_METHOD) {
+      return submitMeterResult(c, row, input);
+    }
 
     if (input.scope === 'authorized-internet') {
       return sendError(
@@ -698,6 +1141,100 @@ export function createApp() {
         measurement: measurementRow ? toPublicMeasurement(measurementRow) : null,
       },
     });
+  });
+
+  // ---- Ticket-authenticated adaptive meter endpoints (http-meter-v2) ----------------------
+  // These routes are gated by resolveMeasurementRuntime: loopback local development only,
+  // or an explicitly configured authorized origin. Every request consumes ticket allowance.
+  const ticketFailure = async (c: Context<AppEnv>, ticketId: string): Promise<Response> => {
+    const nowIso = new Date().toISOString();
+    const fresh = await c.env.DB.prepare('SELECT * FROM measurement_tickets WHERE id = ?1').bind(ticketId).first<TicketRow>();
+    if (!fresh) return sendError(c, 403, 'ticket_invalid', 'This measurement ticket is not valid.');
+    return sendTicketUnavailable(c, fresh, nowIso);
+  };
+
+  const noStoreHeaders = (scope: string): Record<string, string> => ({
+    'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+    Pragma: 'no-cache',
+    Expires: '0',
+    'X-NetFix-Scope': scope,
+  });
+
+  app.get('/api/measure/v1/ping', async (c) => {
+    const resolved = await resolveTicketRequest(c);
+    if (resolved instanceof Response) return resolved;
+    const { ticket, runtime, nowIso } = resolved;
+    const reserved = await reservePing(c.env.DB, ticket.id, nowIso);
+    if (!reserved) return ticketFailure(c, ticket.id);
+    return new Response(JSON.stringify({ ok: true, n: c.req.query('n') ?? null, t: Date.now() }), {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        ...noStoreHeaders(runtime.scope),
+      },
+    });
+  });
+
+  app.get('/api/measure/v1/download', async (c) => {
+    const resolved = await resolveTicketRequest(c);
+    if (resolved instanceof Response) return resolved;
+    const { ticket, runtime, nowIso } = resolved;
+    const raw = c.req.query('bytes') ?? '';
+    if (!/^[0-9]{1,10}$/.test(raw)) return sendError(c, 400, 'invalid_bytes', 'bytes must be a positive integer.');
+    const bytes = Number(raw);
+    if (!Number.isSafeInteger(bytes) || bytes < 1) return sendError(c, 400, 'invalid_bytes', 'bytes must be a positive integer.');
+    if (bytes > ticket.max_download_request_bytes) {
+      return sendError(c, 400, 'request_too_large', 'Requested download exceeds the per-request limit of this ticket.', {
+        maxRequestBytes: ticket.max_download_request_bytes,
+      });
+    }
+    const reserved = await reserveDownload(c.env.DB, ticket.id, bytes, nowIso);
+    if (!reserved) return ticketFailure(c, ticket.id);
+    return new Response(randomByteStream(bytes), {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        'Content-Length': String(bytes),
+        ...noStoreHeaders(runtime.scope),
+      },
+    });
+  });
+
+  app.post('/api/measure/v1/upload', async (c) => {
+    const resolved = await resolveTicketRequest(c);
+    if (resolved instanceof Response) return resolved;
+    const { ticket, runtime, nowIso } = resolved;
+    const contentType = (c.req.header('content-type') ?? '').toLowerCase();
+    if (!contentType.startsWith('application/octet-stream')) {
+      return sendError(c, 400, 'invalid_content_type', 'Upload probe expects application/octet-stream.');
+    }
+    const raw = c.req.query('bytes') ?? '';
+    if (!/^[0-9]{1,10}$/.test(raw)) return sendError(c, 400, 'invalid_bytes', 'bytes must be a positive integer.');
+    const bytes = Number(raw);
+    if (!Number.isSafeInteger(bytes) || bytes < 1) return sendError(c, 400, 'invalid_bytes', 'bytes must be a positive integer.');
+    if (bytes > ticket.max_upload_request_bytes) {
+      return sendError(c, 400, 'request_too_large', 'Requested upload exceeds the per-request limit of this ticket.', {
+        maxRequestBytes: ticket.max_upload_request_bytes,
+      });
+    }
+    // The reservation is charged before the body is read: failed or truncated attempts still
+    // consume allowance, so retries cannot exceed the ticket's server-enforced budget.
+    const reserved = await reserveUpload(c.env.DB, ticket.id, bytes, nowIso);
+    if (!reserved) return ticketFailure(c, ticket.id);
+    const drained = await drainBytesLimited(c.req.raw, bytes, bytes);
+    if (!drained.ok) {
+      if (drained.reason === 'too_large') {
+        return sendError(c, 413, 'payload_too_large', 'Upload body exceeds the declared or allowed byte count.');
+      }
+      return sendError(c, 400, 'unreadable_body', 'Upload body could not be read.');
+    }
+    if (drained.bytes !== bytes) {
+      return sendError(c, 400, 'upload_incomplete', 'Upload body length does not match the declared byte count.', {
+        declaredBytes: bytes,
+        receivedBytes: drained.bytes,
+      });
+    }
+    return c.json({ ok: true, bytes: drained.bytes, scope: runtime.scope }, 200, noStoreHeaders(runtime.scope));
   });
 
   // ---- Local-development measurement probes (loopback only, never internet metrics) ------

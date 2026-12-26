@@ -13,6 +13,23 @@ export function generateId(): string {
   return crypto.randomUUID();
 }
 
+/** One-use measurement ticket capability token. Only its SHA-256 hash is stored. */
+export function generateTicketToken(): string {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  let binary = '';
+  for (const b of bytes) binary += String.fromCharCode(b);
+  const base64url = btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  return `nfx_tkt_${base64url}`;
+}
+
+export function extractTicketToken(headerValue: string | undefined | null): string | null {
+  if (!headerValue) return null;
+  const trimmed = headerValue.trim();
+  if (!/^nfx_tkt_[A-Za-z0-9_-]{43}$/.test(trimmed)) return null;
+  return trimmed;
+}
+
 export async function sha256Hex(value: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
