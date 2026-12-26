@@ -45,10 +45,10 @@ jobs:
       - name: Check D1 migrations apply locally
         run: npm run db:migrate:local
 
-      - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
+      - name: Install Playwright Chromium, Firefox and WebKit
+        run: npx playwright install --with-deps chromium firefox webkit
 
-      - name: Browser E2E (desktop and mobile Chromium)
+      - name: Browser E2E (Chromium, Pixel emulation, Firefox and WebKit)
         run: npm run test:e2e
 
   infrastructure:

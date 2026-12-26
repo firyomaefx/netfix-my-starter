@@ -1,29 +1,28 @@
 # Requirement traceability matrix - current snapshot
 
-Status date: 2026-12-26. This matrix distinguishes local code/test evidence from owner/infrastructure verification.
+Status date: 2026-12-26. Distinguishes automated verification from owner, physical and infrastructure evidence.
 
 | Requirement | Files | Automated tests | Manual evidence | Status | Blocker |
 |---|---|---|---|---|---|
-| Ticket hash-only authorization | `apps/edge-api/src/{app,security,meter}.ts`, migration `0002` | `tests/workers/meter.test.ts` | Live local UI only | Tested / local | Real internet endpoint not approved |
-| Ticket expiry and replay protection | meter resolver, conditional completion UPDATE | expiry/replay/concurrent submission tests | None | Tested / local | Production clock/edge not verified |
-| Per-session ticket count and transfer budget | reservation migration/helper, ticket route | concurrent issuance and session budget tests | None | Partial / local | Real load test unavailable |
-| Concurrent transfer/request restrictions | conditional UPDATE ledger and migration CHECKs | concurrent download + submission tests | None | Tested / local | Load/D1 edge not verified |
-| Cancellation and timeout | `packages/measurement/src/meter.ts` | synthetic cancellation/timeout tests | Local E2E | Tested / local | Real tab suspension not tested |
-| Usage accounting | meter ledger/server observation | byte/count tests | Local D1 inspection | Tested / local | Production billing reconciliation unavailable |
-| Automated abuse limits | ticket rate limit, session count, byte budget | Worker limit tests | None | Partial | WAF/account-cost controls not deployed |
-| Mobile data limits | frozen profile budgets and UI cost copy | profile/unit/Worker tests | None | Tested / local | Explicit-consent UI for all profiles not complete |
-| Accurate provenance | server scope/provenance/observation logic | meter provenance tests | None | Tested / local | Independent endpoint observation not available |
-| Fail-closed measurement | runtime env gate + exact origin | gate tests | None | Tested / local | No hosting approval |
-| Real internet cost recommendation | infrastructure/cost docs | source links/manual review | None | Documented | Owner Cloudflare/vendor decision |
-| Router model search/manual entry | existing Diagnose UI/API catalog | Worker catalog tests + E2E | None | Implemented / seed only | Official model/firmware review |
-| Smartphone/OS/firmware | catalog and wizard fields | unit/catalog tests | None | Implemented / user-confirmed only | Exact physical model testing |
-| Router photo upload/crop/OCR | image helper + privacy guide | signature/OCR unit tests | No live UI crop yet | Partial | Real browser OCR integration and UI |
-| Sensitive redaction | photo guidance/helper preview | unit signature tests | None | Partial | UI crop/redaction + purge audit needed |
-| Knowledge database | `knowledge/{devices,providers,fix-library}` | knowledge validation | None | Partial / unverified | Official review and physical testing |
-| AI assistance | disabled adapter and budgets | unit/Worker AI tests | None | Implemented / disabled | Cloudflare AI binding and evaluation set |
-| Accounts | none | existing session tests | None | Not implemented | Managed auth decision/credentials |
-| Licensing | pure date/price logic only | pricing tests | None | Partial | D1 account/payment design |
-| Billplz sandbox | official docs researched | none | None | Not implemented | Sandbox credentials/account |
-| Refunds/guarantee | policy drafts only | pure rules/price tests | None | Not implemented | Legal review/payout credentials |
-| Admin dashboard | none | none | None | Not implemented | Admin auth and data model |
-| Deployment | local/Terraform skeleton | Terraform validate/plan no-resource | None | Unimplemented/blocked | Owner account/deployment approval |
+| Ticket authorization/expiry/replay | `apps/edge-api/src/{app,security,meter}.ts`, migrations `0002`/`0003` | Meter/usage/Worker tests | Local UI | Tested / local | Real internet endpoint |
+| Session and cross-session usage limits | `0003`, `0004`, reservation/usage helpers | Concurrent issuance and usage tests | None | Locally completed | Production D1/load validation |
+| Authorized measurement adapter | meter/runtime gate/profiles | gate/profile/provenance tests | None | Locally completed; not internet-validated | Owner endpoint approval |
+| Packet loss | schema/provenance/quality | packet-loss null tests | None | Verified unavailable protocol | TURN/WebRTC implementation and approval |
+| 20-milestone roadmap | `docs/MASTER_ROADMAP.md` | Documentation review | None | Complete | None |
+| Router manual search | Diagnose wizard/API catalog | Worker catalog and E2E | None | Locally completed | Official model/firmware review |
+| Smartphone/OS/manual selection | catalog/wizard/API | unit/catalog/E2E | None | Locally completed | Physical device evidence |
+| Photo privacy/crop/redaction | image helper, wizard, privacy copy | unit/signature and E2E | No live authorized photo | Locally partial | Real OCR/crop UI and purge audit |
+| Browser OCR | OCR candidate/helper only | candidate unit tests | None | Partial; no library loaded | Tesseract/browser evaluation |
+| Malaysian provider knowledge | `knowledge/providers.json`, official links | knowledge validation | None | Partially sourced; unverified | Current provider review |
+| Guided troubleshooting | `guided.ts`, unit tests | rule/workflow unit tests | None | Locally completed foundation | Physical fixes and approved evidence |
+| Cloudflare AI safety | AI adapter/budgets/feature gates | unit/Worker tests | None | Locally completed; disabled | Cloudflare binding and spending approval |
+| Staging CI | `.github/workflows/ci.yml` | YAML/next CI run | Not executed remotely | Prepared | GitHub CI execution/push not approved |
+| Staging runbook | `docs/STAGING_DEPLOYMENT_RUNBOOK.md` | command/secret review | None | Locally staging-ready | Cloudflare account/domain/resources |
+| Physical testing guide | `docs/PHYSICAL_DEVICE_TESTING_GUIDE.md` | documentation review | No physical tests | Prepared; external pending | Owner participation |
+| Terraform staging | env roots/module/locks | fmt/validate | No-resource plan | Locally ready | Remote state/account/apply approval |
+| Account/licensing/payments | date/price rules only | pure unit tests | None | Later phase | Managed auth/merchant/legal |
+| Production checkout | hard-coded kill switch | Worker 403 tests | None | Fail-closed | Later gates |
+
+## External-only status
+
+Real internet measurement, real Cloudflare staging, real iPhone/Android compatibility, physical router fixes and lab/pilot verification remain uncompleted until the owner supplies approved infrastructure or evidence.

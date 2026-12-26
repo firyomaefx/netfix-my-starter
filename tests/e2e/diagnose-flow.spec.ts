@@ -106,6 +106,24 @@ test.describe('Free diagnostic flow', () => {
     await expect(page.getByText('Checkout is closed').first()).toBeVisible();
   });
 
+  test('device photo flow is local, privacy-safe and has manual fallback', async ({ page }) => {
+    await page.goto('/diagnose');
+    await page.locator('label').filter({ has: page.getByText('Home Wi-Fi', { exact: true }) }).click();
+    await page.getByRole('radio', { name: /Slow speeds/ }).check();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+
+    await page.getByLabel('Provider name').fill('Maxis');
+    await page.getByRole('checkbox', { name: 'I confirm this is my provider.' }).check();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+
+    await expect(page.getByRole('heading', { name: 'Which device are you testing?' })).toBeVisible();
+    await expect(page.getByText(/The image is redrawn locally|redrawn locally|Process a photo only/).first()).toBeVisible();
+    await expect(page.getByLabel(/Add a router or phone label photo/)).toBeVisible();
+    await page.getByLabel(/(Router|Phone) brand and model/).fill('Demo Router AX3000');
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Your data and consent' })).toBeVisible();
+  });
+
   test('invalid and expired session shows an honest recoverable state', async ({ page }) => {
     await page.goto('/diagnose/results');
     await expect(page.getByText(/expired|no longer available|not available/i).first()).toBeVisible();

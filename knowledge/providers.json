@@ -79,6 +79,17 @@
       "notes": "Seed listing for manual confirmation only. Host network, plans and coverage are not verified."
     },
     {
+      "id": "mcmc",
+      "name": "Malaysian Communications and Multimedia Commission (JENDELA)",
+      "kind": "mixed",
+      "officialUrl": "https://www.mcmc.gov.my/",
+      "reviewStatus": "unverified",
+      "sources": [
+        { "title": "MCMC official JENDELA page", "url": "https://www.mcmc.gov.my/", "retrievedAt": "2026-12-26", "notes": "Official regulatory coverage/quality reference; not a provider plan or fix claim." }
+      ],
+      "notes": "Official regulatory resource for coverage context. It does not verify a household line, router setting or carrier throttling."
+    },
+    {
       "id": "hotlink",
       "name": "Hotlink",
       "kind": "mvno",

@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 2026-12-26 (Milestones 7-8 verified: build, 88 unit, 40 Worker, 10 E2E, audit 0 vulnerabilities)
+Last updated: 2026-12-26 (Milestones 9-12 locally verified: 92 unit, 42 Worker, 24 E2E; Terraform 3/3 valid; audit 0 vulnerabilities)
 Repository: `netfix-my-starter` - local Git repository active; baseline commit `178cb12` is retained. Milestone 7 changes are currently uncommitted; nothing is deployed or pushed.
 Master source of truth: [`docs/MASTER_SPEC.md`](MASTER_SPEC.md).
 
@@ -111,6 +111,13 @@ Environment: Windows, PowerShell, Node **v24.13.1**, npm **11.15.0**, working di
   - Roots `infrastructure/environments/{development,staging,production}` each with own state config, variables, outputs, `terraform.tfvars.example`, `backend.tf.example`; identical multi-platform `.terraform.lock.hcl` (h1 + zh hashes for Windows/Linux/macOS).
   - `terraform fmt -check -recursive infrastructure` → exit 0. `init -backend=false` + `validate` → `Success! The configuration is valid.` for all three roots. `plan -input=false -lock=false` in development with defaults → only output `environment = "development"`, **no infrastructure changes**. No `apply`, no credentials used, no state backend.
 - CI workflow `.github/workflows/ci.yml`: two jobs (`app`, `infrastructure`), triggers push to main and pull requests, `permissions: contents: read`, `CI: true`, pinned actions by full SHA (checkout v7.0.1, setup-node v7.2.0, setup-terraform v4.0.1), Node 24, Terraform 1.17.3. App job: `npm ci`, `npm audit --audit-level=high`, `npm run build`, `npm run db:migrate:local`, Playwright install + `npm run test:e2e`. Infrastructure job: `terraform fmt -check -recursive`, then per-env `init -backend=false -lockfile=readonly` and `validate`. No secrets, no deploy, no apply. YAML parsed successfully with Python PyYAML; **not executed on GitHub** yet.
+
+### Milestones 9-12 — measurement, device, intelligence and staging readiness
+
+- **Milestone 9 — locally completed:** retained the ticket-governed adaptive meter and added migration `0004_measurement_usage_control.sql` plus a global/session/client usage ledger helper for future transfer-cost limits. Real authorized internet validation remains externally blocked.
+- **Milestone 10 — locally completed:** added browser-local photo preprocessing, privacy guidance and a manual-fallback E2E flow. Expanded the Playwright matrix to Chromium, Pixel emulation, Firefox and WebKit. Real OCR/Tesseract and physical iPhone/router detection remain unperformed.
+- **Milestone 11 — locally completed:** added a reusable safe guided-workflow foundation, a MCMC/JENDELA catalog seed and existing deterministic rules/disabled AI fallback. No fix is physically verified or payment-eligible.
+- **Milestone 12 — locally staging-ready:** declared AI, measurement, Turnstile and staging safety bindings; added staging runbook, physical testing guide, four-browser CI matrix and emergency-disable placeholders. No cloud deployment or infrastructure apply was performed.
 
 ### Milestone 8 - Measurement hardening, device identification and AI guardrails
 

@@ -20,6 +20,9 @@ export interface Env {
   MEASUREMENT_ENDPOINT_ORIGIN?: string;
   /** Stable provider id recorded with tickets and results, e.g. "netfix-my-edge". */
   MEASUREMENT_PROVIDER_ID?: string;
+  AI_ASSISTANCE_ENABLED?: string;
+  TURNSTILE_ENABLED?: string;
+  TURNSTILE_SECRET?: string;
 }
 
 export interface Variables {

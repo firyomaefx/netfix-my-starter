@@ -20,6 +20,7 @@ import {
   type NetworkContextResponse,
   type ProviderCatalogEntry,
 } from '../api';
+import { DEVICE_IMAGE_LIMITS, preprocessDeviceImage } from '@netfix/measurement';
 import { useI18n } from '../i18n/translate';
 import { Link, useRouter } from '../router';
 import { saveStoredSession } from '../storage';
@@ -77,6 +78,9 @@ function DiagnosePage() {
   const [deviceFirmware, setDeviceFirmware] = useState('');
   const [identifyMethod, setIdentifyMethod] = useState<'manual' | 'catalog_search'>('manual');
   const [deviceQuery, setDeviceQuery] = useState('');
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [photoStatus, setPhotoStatus] = useState<'idle' | 'processing' | 'ready' | 'failed'>('idle');
   const [deviceResults, setDeviceResults] = useState<DeviceCatalogEntry[]>([]);
   const [deviceSearching, setDeviceSearching] = useState(false);
   const [deviceSearchFailed, setDeviceSearchFailed] = useState(false);
@@ -245,6 +249,33 @@ function DiagnosePage() {
     setIdentifyMethod('catalog_search');
     setPickedDeviceId(entry.id);
     clearErrors();
+  }
+
+  async function handleDevicePhoto(file: File | undefined) {
+    if (!file) return;
+    setPhotoError(null);
+    setPhotoStatus('processing');
+    if (file.size > DEVICE_IMAGE_LIMITS.maxInputBytes) {
+      setPhotoStatus('failed');
+      setPhotoError(t('wizard.device.photoTooLarge'));
+      return;
+    }
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setPhotoStatus('failed');
+      setPhotoError(t('wizard.device.photoUnsupported'));
+      return;
+    }
+    const result = await preprocessDeviceImage(file);
+    if (!result.ok) {
+      setPhotoStatus('failed');
+      setPhotoError(t('wizard.device.photoProcessFailed'));
+      return;
+    }
+    const previous = photoPreview;
+    if (previous) URL.revokeObjectURL(previous);
+    const preview = URL.createObjectURL(result.blob);
+    setPhotoPreview(preview);
+    setPhotoStatus('ready');
   }
 
   function skipDevice() {
@@ -809,10 +840,43 @@ function DiagnosePage() {
                     </ul>
                   </details>
 
-                  <p className="mt-4 flex items-start gap-2.5 rounded-2xl bg-[#fbf5ea] px-4 py-3 text-xs leading-5 text-[#5d451f]">
-                    <Icon name="eye-off" className="mt-0.5 h-4 w-4 shrink-0 text-[#7a5a24]" />
-                    {t('wizard.device.photoNote')}
-                  </p>
+                  <div className="mt-5 rounded-2xl border border-[#e8d7bd] bg-[#fbf5ea] p-4">
+                    <div className="flex items-start gap-2.5 text-xs leading-5 text-[#5d451f]">
+                      <Icon name="eye-off" className="mt-0.5 h-4 w-4 shrink-0 text-[#7a5a24]" />
+                      <p>{t('wizard.device.photoPrivacy')}</p>
+                    </div>
+                    <label htmlFor="device-photo" className="mt-3 block text-xs font-bold text-forest-900/70">
+                      {t('wizard.device.photoLabel')}
+                    </label>
+                    <input
+                      id="device-photo"
+                      name="devicePhoto"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      capture="environment"
+                      className="mt-2 block w-full text-xs text-forest-900/60 file:mr-3 file:rounded-xl file:border-0 file:bg-forest-700 file:px-3 file:py-2 file:text-xs file:font-bold file:text-white"
+                      onChange={(event) => void handleDevicePhoto(event.target.files?.[0])}
+                    />
+                    {photoStatus === 'processing' ? <p className="mt-2 text-xs text-forest-900/55" role="status">{t('wizard.device.photoProcessing')}</p> : null}
+                    {photoStatus === 'ready' && photoPreview ? (
+                      <div className="mt-3">
+                        <img src={photoPreview} alt={t('wizard.device.photoPreviewAlt')} className="max-h-48 w-full rounded-xl border border-forest-900/10 object-contain bg-white" />
+                        <p className="mt-2 text-xs leading-5 text-forest-900/60">{t('wizard.device.photoReady')}</p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            URL.revokeObjectURL(photoPreview);
+                            setPhotoPreview(null);
+                            setPhotoStatus('idle');
+                          }}
+                          className="btn btn-outline mt-2 min-h-9 px-3 text-xs"
+                        >
+                          {t('wizard.device.photoRemove')}
+                        </button>
+                      </div>
+                    ) : null}
+                    {photoError ? <p className="mt-2 text-xs font-semibold text-[#7a2e27]" role="alert">{photoError}</p> : null}
+                  </div>
                 </div>
               ) : null}
 

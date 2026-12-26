@@ -163,7 +163,17 @@ A fuller planning table is in [`MEASUREMENT_COST_MODEL.md`](MEASUREMENT_COST_MOD
 | Cross-border data transfer | Own Cloudflare account; same origin as app | Legal/privacy review before enabling any hosted environment. |
 | D1 contention | Conditional atomic UPDATE for reservations and completion | Load-test concurrent runs; D1 writes per test are currently small but not benchmarked at scale. |
 
-## 8. Sources (accessed 2026-12-26)
+## 8. Cost scenarios and recommendation
+
+The detailed 100/500/1,000/5,000/10,000/100,000-session model is in [`MEASUREMENT_COST_MODEL.md`](MEASUREMENT_COST_MODEL.md). It uses a 3 MB quick-profile target and 100 MB full-profile sensitivity. Those values are engineering assumptions, not invoices.
+
+Primary recommendation: own Cloudflare Worker + D1 with `http-meter-v2` and authorized exact-origin configuration.
+
+Fallback recommendation: an approved dedicated LibreSpeed-compatible or commercial endpoint that can provide separately verifiable server observations. It is not enabled until terms, cost and Malaysian routing are reviewed.
+
+No self-hosted server, cloud endpoint or hosted SDK is enabled by this repository.
+
+## 9. Sources (accessed 2026-12-26)
 
 1. Cloudflare Workers pricing - https://developers.cloudflare.com/workers/platform/pricing/
 2. Cloudflare Workers limits (CPU, subrequests, request body sizes) - https://developers.cloudflare.com/workers/platform/limits/
