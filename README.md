@@ -1,251 +1,344 @@
 # NetFix MY
 
-**Evidence-based Malaysian internet diagnostics — built for local-first diagnosis, safe guidance and honest measurement limits.**
+**A free, evidence-first Malaysian internet diagnostic prototype.**
 
-NetFix MY helps customers investigate slow internet, poor coverage, unstable connections and mobile connectivity problems. It combines a bilingual React interface, a deterministic diagnostic engine, ticket-governed HTTP measurement, device identification helpers and a versioned knowledge library.
+NetFix MY helps users check for slow internet, poor Wi-Fi coverage, unstable mobile data and 4G/5G connectivity problems.
 
-> **Current status:** Locally functional foundation. Not a deployed or commercially verified service.
+> **Important:** This repository is a local development prototype. It is not a live commercial service.
 >
-> **Real internet measurement, physical-device validation, payment processing and production deployment remain disabled or externally blocked.**
-
-[![Platform](https://img.shields.io/badge/platform-Cloudflare%20Workers-F38020)](https://developers.cloudflare.com/workers/)
-[![Frontend](https://img.shields.io/badge/frontend-React%20%2B%20Vite-61DAFB)](https://react.dev/)
-[![Language](https://img.shields.io/badge/language-TypeScript-3178C6)](https://www.typescriptlang.org/)
-[![Database](https://img.shields.io/badge/database-D1-F38020)](https://developers.cloudflare.com/d1/)
+> - Real internet measurements are disabled.
+> - Checkout and payments are disabled.
+> - Lab-verified paid fixes are not available.
+> - No production cloud resources are created by this project.
 
 ---
 
-## What it supports
+## Start here
 
-### Free diagnostics
+You need:
 
-- Bilingual English / Bahasa Melayu interface
-- Mobile, home Wi-Fi and 4G/5G broadband workflows
-- Provider and plan confirmation
-- Manual router, smartphone and firmware model entry
-- Device catalog search
-- Browser-local photo preprocessing and metadata removal
-- Deterministic diagnostic rules
-- Local loopback measurement
-- Ticket-governed adaptive HTTP measurement engine
-- Server-side transfer budgets and replay protection
-- Anonymous diagnostic sessions
-- Honest incomplete, cancelled and inconclusive states
-
-### Safety and commercial boundaries
-
-- RM9.90 per smartphone for six calendar months
-- RM19.90 per router for six calendar months
-- Final prices include applicable taxes
-- Free diagnosis before payment
-- No automatic renewal or live checkout
-- Seven-day measurable-improvement guarantee is planned, not active
-- No password collection or unauthorized router access
-- No invented speed, coverage or fix results
-- No real internet measurement until an authorized endpoint is configured
-
----
-
-## Current implementation status
-
-| Area | Status |
-|---|---|
-| React/TypeScript/Vite UI | Implemented locally |
-| Hono Worker API | Implemented locally |
-| Cloudflare D1 migrations | Implemented locally |
-| Deterministic rules | Implemented and tested |
-| Loopback measurement | Implemented and verified locally |
-| Authorized Internet measurement | Code prepared; endpoint approval and real validation pending |
-| Device catalog/search | Implemented with unverified seed entries |
-| Browser photo preprocessing | Implemented; no raw image upload |
-| Browser OCR | Candidate helpers prepared; real OCR engine not enabled |
-| Workers AI | Disabled; deterministic fallback implemented |
-| Development authentication | Loopback-only fixture adapter implemented |
-| Independent licensing | Schema and calendar/tax foundations implemented |
-| Sandbox payments | Fixture adapter only; no external provider calls |
-| Refunds and accounting | Foundation implemented; no real payout |
-| Staging deployment | Locally prepared; not deployed |
-| Physical devices | Not physically validated |
-
-See [`docs/MASTER_ROADMAP.md`](docs/MASTER_ROADMAP.md) for the complete milestone plan.
-
----
-
-## Technology
-
-```text
-Browser
-  React 19 + TypeScript + Vite + Tailwind CSS
-
-Edge API
-  Hono on Cloudflare Workers
-
-Data
-  Cloudflare D1
-
-Measurement
-  Ticket-governed http-meter-v2
-
-Shared domain
-  Zod schemas, pricing, licensing and rule packages
-
-Infrastructure
-  Terraform + pinned Cloudflare provider
-
-Testing
-  Vitest + Cloudflare Vitest plugin + Playwright
-```
-
-Monorepo layout:
-
-```text
-apps/web                 Customer and admin UI
-apps/edge-api            Hono Worker API
-packages/shared          Shared types and schemas
-packages/diagnostic-rules Deterministic evidence engine
-packages/measurement     Profiles and measurement adapters
-knowledge/               Versioned provider/device/fix catalog
-migrations/              Append-only D1 migrations
-infrastructure/          Development, staging and production Terraform
-tests/                   Unit, Worker and browser E2E tests
-docs/                    Architecture, security and operational documentation
-```
-
----
-
-## Quick start
-
-### Requirements
-
-- Node.js 22.19 or newer
+- Windows, macOS or Linux
+- Node.js 22 or newer
 - npm 11 or newer
-- No Cloudflare account is required for local development
+- Internet access for the first dependency installation
 
-### Run locally
+### 1. Download the project
+
+Open Terminal or PowerShell:
+
+```powershell
+git clone https://github.com/firyomaefx/netfix-my-starter.git
+cd netfix-my-starter
+```
+
+### 2. Install dependencies
 
 ```powershell
 npm ci
+```
+
+### 3. Start the app
+
+```powershell
 npm run dev
 ```
 
-The local site runs at:
+When it is ready, open:
 
 ```text
 http://127.0.0.1:5173
 ```
 
-The dev command creates `.dev.vars` when missing, applies local D1 migrations and starts Vite plus the Cloudflare Worker.
+Keep the terminal open while using the app.
 
-Local measurement requires:
+To stop the app, press:
 
-- `LOCAL_MEASUREMENTS=true`
-- a loopback request hostname
-
-Do not set local measurement variables in staging or production.
+```text
+Ctrl + C
+```
 
 ---
 
-## Verification commands
+## Use the app
+
+### Test the homepage
+
+Open `http://127.0.0.1:5173` and check:
+
+- English/Bahasa Melayu language switching
+- Mobile, home Wi-Fi and 4G/5G broadband choices
+- Fixed final prices
+- Free-first diagnosis promise
+- Checkout closed notice
+
+### Run a free local diagnostic
+
+1. Select **Free check**.
+2. Choose a connection type:
+   - Mobile
+   - Home Wi-Fi
+   - 4G/5G Broadband
+3. Select the main problem:
+   - Slow speeds
+   - Lag
+   - Disconnects
+   - Weak coverage
+   - General check
+4. Enter or confirm the provider.
+5. Enter the plan speed if known.
+6. Enter the device model and firmware/OS if known.
+7. Read the data notice.
+8. Select consent.
+9. Continue to the test page.
+
+You can:
+
+- Run the local development probe.
+- Skip the test and receive rule-based guidance.
+- View the final report.
+- Refresh the browser while the session remains active.
+
+---
+
+## What the local probe measures
+
+The local probe runs against the computer itself, not the public Internet.
+
+It can test:
+
+- Download/latency behaviour between the browser and local server
+- Upload response behaviour
+- Cancellation and timeout handling
+- Incomplete-test states
+- Profile data budgets
+- Ticket issuance and server byte accounting
+
+It **does not** measure:
+
+- Your ISP speed
+- Router performance
+- Mobile 4G/5G signal quality
+- Real packet loss
+- Internet latency to a public game server
+
+The app clearly labels these results as **local loopback — not internet performance**.
+
+---
+
+## Device photo identification
+
+On the device step:
+
+1. Select a router or smartphone label photo.
+2. Cover passwords, QR codes, serial numbers, MAC addresses and account details.
+3. The app prepares a smaller, metadata-stripped local preview.
+4. Continue with manual model entry if OCR or recognition is unavailable.
+
+The current implementation does not upload the image to a server or run real OCR automatically.
+
+Never upload:
+
+- Router passwords
+- Wi-Fi passwords
+- Credential QR codes
+- IMEI or SIM identifiers
+- Smartphone serial numbers
+- Account details
+
+---
+
+## Run all checks
 
 ```powershell
-npm run typecheck
-npm run validate:knowledge
-npm run scan:secrets
-npm run test:unit
-npm run test:workers
-npm run test:e2e
 npm run build
+npm run test:e2e
 npm audit --audit-level=high
 ```
 
-Terraform validation:
+What `npm run build` checks:
+
+- TypeScript typecheck
+- Knowledge file validation
+- Secret scanning
+- Unit tests
+- Worker integration tests
+- Production frontend build
+
+What `npm run test:e2e` checks:
+
+- Desktop and Pixel 7 Chromium flows
+- Firefox flow
+- WebKit flow
+- Device photo privacy flow
+- Local measurement flow
+- Session recovery flow
+- Responsive layout
+
+Browser automation proves application behaviour only. It does not prove real iPhone Safari, Android Chrome or physical router compatibility.
+
+---
+
+## Common commands
+
+| Command | Use |
+|---|---|
+| `npm ci` | Install exact locked dependencies |
+| `npm run dev` | Start the local app |
+| `npm run build` | Run typecheck, validation and automated tests |
+| `npm run test:unit` | Run unit tests |
+| `npm run test:workers` | Run Cloudflare Worker/D1 integration tests |
+| `npm run test:e2e` | Run browser automation tests |
+| `npm run db:migrate:local` | Apply D1 migrations locally |
+| `npm run db:reset:local -- --yes` | Delete local D1 development state |
+| `npm run preview` | Preview a built app locally |
+
+---
+
+## Troubleshooting
+
+### Port 5173 is already in use
+
+Stop the existing process, or find the process using:
 
 ```powershell
-C:\Users\User\AppData\Local\Temp\opencode\tf-1.17.3\terraform.exe fmt -check -recursive infrastructure
-C:\Users\User\AppData\Local\Temp\opencode\tf-1.17.3\terraform.exe -chdir=infrastructure/environments/development validate -no-color
-C:\Users\User\AppData\Local\Temp\opencode\tf-1.17.3\terraform.exe -chdir=infrastructure/environments/staging validate -no-color
-C:\Users\User\AppData\Local\Temp\opencode\tf-1.17.3\terraform.exe -chdir=infrastructure/environments/production validate -no-color
+Get-NetTCPConnection -LocalPort 5173
 ```
 
-No `terraform apply` or cloud deployment is executed by these commands.
+Then stop the associated process with Task Manager or:
+
+```powershell
+Stop-Process -Id <PID>
+```
+
+### The app says local measurement is unavailable
+
+Check:
+
+- The app is open at `127.0.0.1:5173` or `localhost`
+- `.dev.vars` contains `LOCAL_MEASUREMENTS=true`
+- The app was restarted after changing `.dev.vars`
+
+### The app says the session expired
+
+Anonymous sessions last 24 hours. Start a new free check.
+
+### Migration errors appear
+
+Run:
+
+```powershell
+npm run db:migrate:local
+```
+
+For a clean local development database:
+
+```powershell
+npm run db:reset:local -- --yes
+npm run db:migrate:local
+```
+
+This resets local development state only. It does not affect staging or production.
+
+### Browser test install
+
+```powershell
+npx playwright install chromium firefox webkit
+```
+
+On Linux or CI, system dependencies may require:
+
+```sh
+npx playwright install --with-deps chromium firefox webkit
+```
 
 ---
 
-## Measurement honesty
+## Project structure
 
-- `http-loopback-v1` is local development only.
-- `http-meter-v2` is ticket-governed and supports local or authorized origins.
-- `browser_reported` means the browser computed the timing.
-- `server_observation` means the server observed transferred bytes, requests and timestamps.
-- Packet loss remains `null/not_measured` unless a separately validated WebRTC/TURN protocol exists.
-- HTTP failures are never reported as packet loss.
-- Loaded HTTP latency is not game-server latency.
-- A 5 MB quick test is screening, not guaranteed maximum-speed validation.
-
-The app will not promote loopback results to real internet performance.
-
----
-
-## Device and privacy design
-
-- Model identification requires user confirmation.
-- Browser-only identity is not physical-device proof.
-- Photos are processed locally before OCR or storage.
-- EXIF metadata is removed through canvas redraw.
-- Temporary images must be redacted and discarded.
-- Raw router passwords, Wi-Fi keys, QR credentials, IMEI, SIM identifiers and unrelated personal data are not intentionally retained.
+```text
+apps/web                 React customer interface
+apps/edge-api            Hono Worker API
+packages/shared          Shared schemas and business values
+packages/diagnostic-rules Evidence-first rule engine
+packages/measurement     Measurement profiles and adapters
+knowledge/               Provider, device and fix knowledge
+tests/unit/              Unit tests
+tests/workers/           Worker/D1 integration tests
+tests/e2e/               Playwright browser tests
+migrations/              Append-only D1 migrations
+infrastructure/          Terraform environment definitions
+docs/                    Architecture and operations documentation
+```
 
 ---
 
-## What is not enabled
+## What is still disabled
 
-| Capability | State |
+| Capability | Current state |
 |---|---|
-| Public staging | Not deployed |
-| Production checkout | Disabled |
-| Real Billplz account | Not configured |
-| Real SMS/email | Not configured |
-| Workers AI paid calls | Disabled |
-| Authorized real measurement | No endpoint approved |
-| Physical router testing | No evidence collected |
-| Physical iPhone/Android testing | No evidence collected |
-| Lab/pilot verified commercial fixes | None |
-| Real production deployment | Blocked |
+| Real Internet measurement | Disabled |
+| Physical router detection | Not verified |
+| Real OCR | Not enabled |
+| Real cloud AI | Not enabled |
+| Customer authentication provider | Fixture-only development adapter |
+| Payments and checkout | Disabled |
+| Billplz merchant | Not configured |
+| Real refunds | Disabled |
+| Staging deployment | Not approved |
+| Production deployment | Not approved |
+| Lab/pilot fixes | None |
 
-Nothing should be treated as commercially ready merely because an adapter or UI exists.
+See [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md) for the detailed milestone record.
+
+---
+
+## Deploying later
+
+No staging or production deployment is performed in this repository by default.
+
+Before deployment:
+
+1. Create an owner-controlled Cloudflare account.
+2. Review [`docs/STAGING_DEPLOYMENT_RUNBOOK.md`](docs/STAGING_DEPLOYMENT_RUNBOOK.md).
+3. Review [`docs/PRODUCTION_DEPLOYMENT_RUNBOOK.md`](docs/PRODUCTION_DEPLOYMENT_RUNBOOK.md).
+4. Approve infrastructure and cost limits.
+5. Configure secure environment secrets.
+6. Approve an authorized measurement endpoint.
+7. Complete physical device testing.
+8. Configure authentication and sandbox payments.
+9. Complete legal, tax and privacy review.
+10. Apply production settings only after all launch gates pass.
+
+For the consolidated owner checklist, see [`docs/OWNER_LAUNCH_GUIDE.md`](docs/OWNER_LAUNCH_GUIDE.md).
 
 ---
 
 ## Documentation
 
-- [`docs/MASTER_SPEC.md`](docs/MASTER_SPEC.md) — authoritative product specification
-- [`docs/MASTER_ROADMAP.md`](docs/MASTER_ROADMAP.md) — milestone 0–20 roadmap
-- [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md) — verified implementation status
-- [`docs/REQUIREMENT_TRACEABILITY.md`](docs/REQUIREMENT_TRACEABILITY.md) — requirement-to-code/test matrix
-- [`docs/MEASUREMENT_PROTOCOL.md`](docs/MEASUREMENT_PROTOCOL.md) — measurement units and protocol
-- [`docs/MEASUREMENT_INFRASTRUCTURE.md`](docs/MEASUREMENT_INFRASTRUCTURE.md) — provider research and recommendation
-- [`docs/PHYSICAL_DEVICE_TESTING_GUIDE.md`](docs/PHYSICAL_DEVICE_TESTING_GUIDE.md) — owner physical test kit
-- [`docs/STAGING_DEPLOYMENT_RUNBOOK.md`](docs/STAGING_DEPLOYMENT_RUNBOOK.md) — staging preparation
-- [`docs/PRODUCTION_DEPLOYMENT_RUNBOOK.md`](docs/PRODUCTION_DEPLOYMENT_RUNBOOK.md) — owner-approved production process
-- [`docs/OWNER_LAUNCH_GUIDE.md`](docs/OWNER_LAUNCH_GUIDE.md) — consolidated owner checklist
-- [`docs/SECURITY.md`](docs/SECURITY.md) — threat model and security controls
-- [`docs/PAYMENTS_AND_REFUNDS.md`](docs/PAYMENTS_AND_REFUNDS.md) — sandbox/payment/refund design
-- [`docs/adr/`](docs/adr/) — architecture decisions
+- [Master specification](docs/MASTER_SPEC.md)
+- [20-milestone roadmap](docs/MASTER_ROADMAP.md)
+- [Implementation status](docs/IMPLEMENTATION_STATUS.md)
+- [Requirement traceability](docs/REQUIREMENT_TRACEABILITY.md)
+- [API reference](docs/API.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Measurement protocol](docs/MEASUREMENT_PROTOCOL.md)
+- [Physical testing guide](docs/PHYSICAL_DEVICE_TESTING_GUIDE.md)
+- [Security](docs/SECURITY.md)
+- [Test matrix](docs/TEST_MATRIX.md)
+- [Database design](docs/DATABASE.md)
+- [Owner launch guide](docs/OWNER_LAUNCH_GUIDE.md)
 
 ---
 
-## Security and contribution rules
+## Safety rules
 
-- Never fabricate measurements or fix verification.
-- Never commit secrets or environment files.
+- Never invent Internet speed results.
+- Never present loopback tests as Internet performance.
 - Never collect router or Wi-Fi passwords.
-- Never enable public checkout or production resources without owner approval.
-- Tests may use synthetic fixtures only when clearly labelled.
-- Loopback results must never be presented as internet performance.
-- Keep the approved RM9.90/RM19.90 tax-inclusive prices and six-calendar-month terms intact.
-
----
+- Never bypass authorized router or carrier restrictions.
+- Never mark a fix as lab/pilot verified without real evidence.
+- Never enable checkout or external providers without owner approval.
 
 ## License
 
-License details have not been formally selected or published. Do not reuse this repository as an open-source distribution until the owner approves a license and a source review.
+No license has been selected or published. Do not redistribute or commercialize this repository until the owner approves licensing terms.
