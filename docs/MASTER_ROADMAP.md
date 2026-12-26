@@ -17,14 +17,14 @@ Source: `docs/MASTER_SPEC.md`, owner authorization 2026-12-26. Checkpoints remai
 | 10 | Complete customer-facing device identification | Locally implemented; physical validation pending | This cycle |
 | 11 | Malaysian intelligence and guided AI foundations | Locally implemented; fixes remain unverified | This cycle |
 | 12 | Staging and deployment readiness | Locally staging-ready; cloud deployment pending | This cycle |
-| 13 | Physical router and smartphone beta | Not started; owner participation required | - |
-| 14 | Lab/pilot fix validation | Not started; physical evidence required | - |
-| 15 | Authentication and account linking | Not started | - |
-| 16 | Devices and six-month licensing | Not started | - |
-| 17 | Billplz sandbox and refund/reconciliation | Not started | - |
-| 18 | Before/after reporting and guarantee workflow | Not started | - |
-| 19 | Admin, finance, operations and cost controls | Not started | - |
-| 20 | Production readiness and controlled launch | Blocked by all external gates | - |
+| 13 | Physical validation framework | Locally prepared; physical tests externally blocked | 13-20 cycle |
+| 14 | Customer authentication and device management | Development auth/devices locally implemented; real providers disabled | This cycle |
+| 15 | Licensing, Billplz sandbox and tax | Licensing/tax/sandbox fixture foundation locally implemented; real merchant disabled | This cycle |
+| 16 | Guided optimization and before/after outcomes | Safe workflow/outcome foundation locally implemented; real fixes pending | This cycle |
+| 17 | Guarantee, evidence and refunds | Refund/entitlement evidence helpers locally implemented; payout disabled | This cycle |
+| 18 | Admin and financial controls | RBAC/financial projection foundation locally implemented | This cycle |
+| 19 | Security, compliance, performance and beta readiness | Local tests/docs prepared; external legal/physical validation pending | This cycle |
+| 20 | Production launch readiness | Locally documented and fail-closed; external approval/deployment blocked | 13-20 cycle |
 
 ## Continuous safety gates
 

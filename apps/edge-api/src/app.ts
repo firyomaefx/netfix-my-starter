@@ -1,4 +1,5 @@
 import { Hono, type Context } from 'hono';
+import { z } from 'zod';
 import {
   APP_NAME,
   APP_VERSION,
@@ -88,6 +89,7 @@ import { estimateNetworkContext, readCfMetadata } from './network-context';
 import {
   clientKey,
   extractBearerToken,
+  extractAnyBearerToken,
   extractTicketToken,
   generateId,
   generateSessionToken,
@@ -96,6 +98,7 @@ import {
   timingSafeEqualStrings,
 } from './security';
 import { reconcileSessionReservations, reserveSessionTicket } from './measurement-reservation';
+import { createDevelopmentAuthAdapter, sha256Text } from './auth';
 import { createDisabledAiAdapter, type AiContext } from './ai';
 
 const TEN_MINUTES_MS = 10 * 60 * 1000;
@@ -1102,6 +1105,139 @@ export function createApp() {
   });
 
   // ---- Deterministic analysis and report --------------------------------------------------
+  app.post('/api/v1/auth/development/register', async (c) => {
+    if (!localProbeAllowed(c.env, c.req.raw)) {
+      return sendError(c, 403, 'development_auth_disabled', 'Development authentication is only available on an explicitly enabled loopback host.');
+    }
+    const parsed = await parseJsonBody(c.req.raw, z.object({ identity: z.string().trim().min(3).max(254) }), 2048);
+    if (!parsed.ok) return sendError(c, parsed.status, parsed.code, parsed.message, parsed.details);
+    const adapter = createDevelopmentAuthAdapter(c.env.DB);
+    const created = await adapter.register(parsed.data.identity);
+    return c.json({ customerId: created.customerId, sessionToken: created.sessionToken, developmentOnly: true }, 201);
+  });
+
+  app.post('/api/v1/auth/development/login', async (c) => {
+    if (!localProbeAllowed(c.env, c.req.raw)) {
+      return sendError(c, 403, 'development_auth_disabled', 'Development authentication is only available on an explicitly enabled loopback host.');
+    }
+    const parsed = await parseJsonBody(c.req.raw, z.object({ identity: z.string().trim().min(3).max(254) }), 2048);
+    if (!parsed.ok) return sendError(c, parsed.status, parsed.code, parsed.message, parsed.details);
+    const login = await createDevelopmentAuthAdapter(c.env.DB).login(parsed.data.identity);
+    if (!login) return sendError(c, 404, 'development_identity_not_found', 'This development identity was not found.');
+    return c.json({ customerId: login.customerId, sessionToken: login.sessionToken, developmentOnly: true }, 200);
+  });
+
+  app.post('/api/v1/auth/development/logout', async (c) => {
+    if (!localProbeAllowed(c.env, c.req.raw)) {
+      return sendError(c, 403, 'development_auth_disabled', 'Development authentication is only available on an explicitly enabled loopback host.');
+    }
+    const parsed = await parseJsonBody(c.req.raw, z.object({ sessionToken: z.string().min(20).max(256) }), 2048);
+    if (!parsed.ok) return sendError(c, parsed.status, parsed.code, parsed.message, parsed.details);
+    await createDevelopmentAuthAdapter(c.env.DB).revoke(parsed.data.sessionToken);
+    return c.json({ revoked: true, developmentOnly: true }, 200);
+  });
+
+  app.get('/api/v1/devices', async (c) => {
+    const token = extractAnyBearerToken(c.req.header('authorization'));
+    if (!token || !token.startsWith('nfx_dev_session_')) return sendError(c, 404, 'customer_session_not_found', 'Customer session was not found.');
+    const hash = await sha256Text(token);
+    const session = await c.env.DB.prepare(`SELECT customer_id,status,expires_at FROM customer_sessions WHERE session_hash=?1`).bind(hash).first<{ customer_id: string; status: string; expires_at: string }>();
+    if (!session || session.status !== 'active' || session.expires_at <= new Date().toISOString()) return sendError(c, 404, 'customer_session_not_found', 'Customer session was not found.');
+    const devices = await c.env.DB.prepare(`SELECT * FROM customer_devices WHERE customer_id=?1 AND status!='archived' ORDER BY created_at DESC`).bind(session.customer_id).all();
+    return c.json({ devices: devices.results ?? [] }, 200);
+  });
+
+  app.post('/api/v1/devices', async (c) => {
+    const token = extractAnyBearerToken(c.req.header('authorization'));
+    if (!token || !token.startsWith('nfx_dev_session_')) return sendError(c, 404, 'customer_session_not_found', 'Customer session was not found.');
+    const hash = await sha256Text(token);
+    const session = await c.env.DB.prepare(`SELECT customer_id,status,expires_at FROM customer_sessions WHERE session_hash=?1`).bind(hash).first<{ customer_id: string; status: string; expires_at: string }>();
+    if (!session || session.status !== 'active' || session.expires_at <= new Date().toISOString()) return sendError(c, 404, 'customer_session_not_found', 'Customer session was not found.');
+    const parsed = await parseJsonBody(c.req.raw, z.object({
+      productId: z.enum(['mobile','home_wifi','mobile_broadband']),
+      displayName: z.string().trim().min(1).max(80),
+      manufacturer: z.string().trim().max(50).default(''),
+      model: z.string().trim().max(100).default(''),
+      firmwareOrOs: z.string().trim().max(60).default(''),
+      providerName: z.string().trim().max(80).default(''),
+      confirmedByUser: z.literal(true),
+    }), 2048);
+    if (!parsed.ok) return sendError(c, parsed.status, parsed.code, parsed.message, parsed.details);
+    const now = new Date().toISOString();
+    const id = crypto.randomUUID();
+    await c.env.DB.prepare(`INSERT INTO customer_devices (id,customer_id,product_id,display_name,manufacturer,model,firmware_or_os,provider_name,identity_assurance,status,created_at,updated_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,'self_reported','active',?9,?9)`).bind(id, session.customer_id, parsed.data.productId, parsed.data.displayName, parsed.data.manufacturer, parsed.data.model, parsed.data.firmwareOrOs, parsed.data.providerName, now).run();
+    const device = await c.env.DB.prepare('SELECT * FROM customer_devices WHERE id=?1').bind(id).first();
+    return c.json({ device }, 201);
+  });
+
+  app.patch('/api/v1/devices/:id', async (c) => {
+    const token = extractAnyBearerToken(c.req.header('authorization'));
+    if (!token || !token.startsWith('nfx_dev_session_')) return sendError(c, 404, 'customer_session_not_found', 'Customer session was not found.');
+    const hash = await sha256Text(token);
+    const session = await c.env.DB.prepare(`SELECT customer_id,status,expires_at FROM customer_sessions WHERE session_hash=?1`).bind(hash).first<{ customer_id: string; status: string; expires_at: string }>();
+    if (!session || session.status !== 'active' || session.expires_at <= new Date().toISOString()) return sendError(c, 404, 'customer_session_not_found', 'Customer session was not found.');
+    const parsed = await parseJsonBody(c.req.raw, z.object({
+      displayName: z.string().trim().min(1).max(80).optional(),
+      manufacturer: z.string().trim().max(50).optional(),
+      model: z.string().trim().max(100).optional(),
+      firmwareOrOs: z.string().trim().max(60).optional(),
+      providerName: z.string().trim().max(80).optional(),
+      status: z.enum(['active','archived','replacement_pending','suspended']).optional(),
+    }).refine((v) => Object.values(v).some((value) => value !== undefined), { message: 'At least one update is required' }), 2048);
+    if (!parsed.ok) return sendError(c, parsed.status, parsed.code, parsed.message, parsed.details);
+    const owned = await c.env.DB.prepare('SELECT id FROM customer_devices WHERE id=?1 AND customer_id=?2').bind(c.req.param('id'), session.customer_id).first();
+    if (!owned) return sendError(c, 404, 'customer_device_not_found', 'Customer device was not found.');
+    const now = new Date().toISOString();
+    const deviceId = c.req.param('id');
+    await c.env.DB.prepare(
+      `UPDATE customer_devices
+       SET display_name=COALESCE(?3,display_name),
+           manufacturer=COALESCE(?4,manufacturer),
+           model=COALESCE(?5,model),
+           firmware_or_os=COALESCE(?6,firmware_or_os),
+           provider_name=COALESCE(?7,provider_name),
+           status=COALESCE(?8,status),
+           archived_at=CASE WHEN ?8='archived' THEN COALESCE(archived_at,?9) ELSE archived_at END,
+           updated_at=?9
+       WHERE id=?1 AND customer_id=?2`,
+    ).bind(
+      deviceId,
+      session.customer_id,
+      parsed.data.displayName ?? null,
+      parsed.data.manufacturer ?? null,
+      parsed.data.model ?? null,
+      parsed.data.firmwareOrOs ?? null,
+      parsed.data.providerName ?? null,
+      parsed.data.status ?? null,
+      now,
+    ).run();
+    const device = await c.env.DB.prepare('SELECT * FROM customer_devices WHERE id=?1').bind(c.req.param('id')).first();
+    return c.json({ device }, 200);
+  });
+
+  app.post('/api/v1/diagnostic-sessions/:id/claim', async (c) => {
+    const token = extractAnyBearerToken(c.req.header('authorization'));
+    if (!token || !token.startsWith('nfx_dev_session_')) return sendError(c, 404, 'customer_session_not_found', 'Customer session was not found.');
+    const hash = await sha256Text(token);
+    const session = await c.env.DB.prepare(`SELECT customer_id,status,expires_at FROM customer_sessions WHERE session_hash=?1`).bind(hash).first<{ customer_id: string; status: string; expires_at: string }>();
+    if (!session || session.status !== 'active' || session.expires_at <= new Date().toISOString()) return sendError(c, 404, 'customer_session_not_found', 'Customer session was not found.');
+    const diagnostic = await loadOwnedSession(c);
+    if (!diagnostic) return sessionNotFound(c);
+    const parsed = await parseJsonBody(c.req.raw, z.object({ deviceId: z.string().uuid().optional() }), 2048);
+    if (!parsed.ok) return sendError(c, parsed.status, parsed.code, parsed.message, parsed.details);
+    if (parsed.data.deviceId) {
+      const owned = await c.env.DB.prepare('SELECT id FROM customer_devices WHERE id=?1 AND customer_id=?2').bind(parsed.data.deviceId, session.customer_id).first();
+      if (!owned) return sendError(c, 404, 'customer_device_not_found', 'Customer device was not found.');
+    }
+    const id = crypto.randomUUID();
+    try {
+      await c.env.DB.prepare(`INSERT INTO customer_anonymous_claims (id,customer_id,diagnostic_session_id,device_id,claimed_at) VALUES (?1,?2,?3,?4,?5)`).bind(id, session.customer_id, diagnostic.id, parsed.data.deviceId ?? null, new Date().toISOString()).run();
+    } catch {
+      return sendError(c, 409, 'diagnostic_session_already_claimed', 'This diagnostic session has already been claimed.');
+    }
+    return c.json({ claimed: true, diagnosticSessionId: diagnostic.id, customerId: session.customer_id }, 200);
+  });
+
   app.post('/api/v1/diagnostic-sessions/:id/ai-assistance', async (c) => {
     const limited = await enforceRateLimit(c, 'session-write', LIMITS.sessionWriteLimitPerTenMinutes);
     if (limited) return limited;

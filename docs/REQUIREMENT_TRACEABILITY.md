@@ -4,25 +4,22 @@ Status date: 2026-12-26. Distinguishes automated verification from owner, physic
 
 | Requirement | Files | Automated tests | Manual evidence | Status | Blocker |
 |---|---|---|---|---|---|
-| Ticket authorization/expiry/replay | `apps/edge-api/src/{app,security,meter}.ts`, migrations `0002`/`0003` | Meter/usage/Worker tests | Local UI | Tested / local | Real internet endpoint |
-| Session and cross-session usage limits | `0003`, `0004`, reservation/usage helpers | Concurrent issuance and usage tests | None | Locally completed | Production D1/load validation |
-| Authorized measurement adapter | meter/runtime gate/profiles | gate/profile/provenance tests | None | Locally completed; not internet-validated | Owner endpoint approval |
-| Packet loss | schema/provenance/quality | packet-loss null tests | None | Verified unavailable protocol | TURN/WebRTC implementation and approval |
-| 20-milestone roadmap | `docs/MASTER_ROADMAP.md` | Documentation review | None | Complete | None |
-| Router manual search | Diagnose wizard/API catalog | Worker catalog and E2E | None | Locally completed | Official model/firmware review |
-| Smartphone/OS/manual selection | catalog/wizard/API | unit/catalog/E2E | None | Locally completed | Physical device evidence |
-| Photo privacy/crop/redaction | image helper, wizard, privacy copy | unit/signature and E2E | No live authorized photo | Locally partial | Real OCR/crop UI and purge audit |
-| Browser OCR | OCR candidate/helper only | candidate unit tests | None | Partial; no library loaded | Tesseract/browser evaluation |
-| Malaysian provider knowledge | `knowledge/providers.json`, official links | knowledge validation | None | Partially sourced; unverified | Current provider review |
-| Guided troubleshooting | `guided.ts`, unit tests | rule/workflow unit tests | None | Locally completed foundation | Physical fixes and approved evidence |
-| Cloudflare AI safety | AI adapter/budgets/feature gates | unit/Worker tests | None | Locally completed; disabled | Cloudflare binding and spending approval |
-| Staging CI | `.github/workflows/ci.yml` | YAML/next CI run | Not executed remotely | Prepared | GitHub CI execution/push not approved |
-| Staging runbook | `docs/STAGING_DEPLOYMENT_RUNBOOK.md` | command/secret review | None | Locally staging-ready | Cloudflare account/domain/resources |
-| Physical testing guide | `docs/PHYSICAL_DEVICE_TESTING_GUIDE.md` | documentation review | No physical tests | Prepared; external pending | Owner participation |
-| Terraform staging | env roots/module/locks | fmt/validate | No-resource plan | Locally ready | Remote state/account/apply approval |
-| Account/licensing/payments | date/price rules only | pure unit tests | None | Later phase | Managed auth/merchant/legal |
-| Production checkout | hard-coded kill switch | Worker 403 tests | None | Fail-closed | Later gates |
+| Ticket authorization/expiry/replay | meter/security/app, migrations `0002`/`0003` | 45 Worker tests | Local UI | Tested / local | Real internet endpoint |
+| Session and cross-session usage | `0003`/`0004`, usage helpers | usage/concurrency tests | None | Locally completed | Production D1/load validation |
+| Authorized measurement | meter/runtime/profile | gate/profile tests | None | Locally prepared | Owner endpoint approval |
+| Device physical validation | migration `0005`, physical guide | migration/unit review | No physical tests | Framework complete; validation blocked | Authorized owner devices |
+| Development auth | `auth.ts`, auth routes | 3 auth/device Worker tests | Local only | Locally implemented | Real email/phone provider |
+| Customer devices | migration `0005`, device routes | ownership tests | Local only | Locally implemented | Real provider/physical identity |
+| Licences and six months | migration `0006`, `licensing.ts` | calendar/price tests | None | Locally implemented foundation | Account/payment activation |
+| Billplz sandbox/payment | `payment-adapter.ts` | fixture callback tests | None | Locally fixture-only | Sandbox credentials/merchant |
+| Refunds and guarantee | `refund.ts`, migration `0006`/`0007` | refund/date tests | None | Locally prepared | Payout provider/legal review |
+| Guided optimization/outcomes | migration `0007`, `outcomes.ts`, `guided.ts` | outcome/workflow unit tests | None | Locally prepared | Approved fixes/physical evidence |
+| Admin RBAC and finance | `admin-rbac.ts`, `financial-model.ts` | unit tests | No real data | Locally prepared | Admin auth and real ledgers |
+| 20-milestone roadmap | `MASTER_ROADMAP.md` | Documentation review | None | Complete | None |
+| Staging CI/runbook | CI, staging docs | four-browser E2E/Terraform | Not remotely executed | Locally ready | GitHub/cloud approval |
+| Security/incident/backup | security, incident, backup docs | secret scan/build | No external audit | Locally prepared | Independent security/legal review |
+| Production launch | production/owner runbooks | configuration/build tests | None | Locally prepared; externally blocked | Section 17/20 launch gates |
 
 ## External-only status
 
-Real internet measurement, real Cloudflare staging, real iPhone/Android compatibility, physical router fixes and lab/pilot verification remain uncompleted until the owner supplies approved infrastructure or evidence.
+Milestones 13-20 are not commercially ready. Physical device tests, real internet measurement, real authentication, real Billplz merchant processing, real refunds, real beta customers, legal/tax review and staging/production deployment remain external approvals.

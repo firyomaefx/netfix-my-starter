@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 2026-12-26 (Milestones 9-12 locally verified: 92 unit, 42 Worker, 24 E2E; Terraform 3/3 valid; audit 0 vulnerabilities)
+Last updated: 2026-12-26 (Milestones 13-20 locally implemented and verified: 110 unit, 45 Worker, 24 E2E; Terraform 3/3; audit 0 vulnerabilities)
 Repository: `netfix-my-starter` - local Git repository active; baseline commit `178cb12` is retained. Milestone 7 changes are currently uncommitted; nothing is deployed or pushed.
 Master source of truth: [`docs/MASTER_SPEC.md`](MASTER_SPEC.md).
 
@@ -111,6 +111,17 @@ Environment: Windows, PowerShell, Node **v24.13.1**, npm **11.15.0**, working di
   - Roots `infrastructure/environments/{development,staging,production}` each with own state config, variables, outputs, `terraform.tfvars.example`, `backend.tf.example`; identical multi-platform `.terraform.lock.hcl` (h1 + zh hashes for Windows/Linux/macOS).
   - `terraform fmt -check -recursive infrastructure` → exit 0. `init -backend=false` + `validate` → `Success! The configuration is valid.` for all three roots. `plan -input=false -lock=false` in development with defaults → only output `environment = "development"`, **no infrastructure changes**. No `apply`, no credentials used, no state backend.
 - CI workflow `.github/workflows/ci.yml`: two jobs (`app`, `infrastructure`), triggers push to main and pull requests, `permissions: contents: read`, `CI: true`, pinned actions by full SHA (checkout v7.0.1, setup-node v7.2.0, setup-terraform v4.0.1), Node 24, Terraform 1.17.3. App job: `npm ci`, `npm audit --audit-level=high`, `npm run build`, `npm run db:migrate:local`, Playwright install + `npm run test:e2e`. Infrastructure job: `terraform fmt -check -recursive`, then per-env `init -backend=false -lockfile=readonly` and `validate`. No secrets, no deploy, no apply. YAML parsed successfully with Python PyYAML; **not executed on GitHub** yet.
+
+### Milestones 13-20 — account, licensing, refund, admin and launch readiness
+
+- **Milestone 13 — locally prepared:** forward migration `0005` defines private physical validation cases and immutable status history. Real physical evidence is still unavailable.
+- **Milestone 14 — locally implemented:** development-only registration/login/logout, customer sessions, device CRUD, ownership checks and anonymous-session claim schema/routes. Real email/phone providers remain disabled.
+- **Milestone 15 — locally prepared:** migration `0006`, calendar-month licensing helpers, RM tax snapshots and disabled/sandbox Billplz fixtures. Checkout remains fail-closed.
+- **Milestone 16 — locally prepared:** optimization session migration `0007`, guided step foundation and before/after outcome classification. No automatic router write or physical fix claim exists.
+- **Milestone 17 — locally prepared:** seven-day refund helper, entitlement recalculation, refund evidence migration and sandbox payout refusal. Real refunds remain disabled.
+- **Milestone 18 — locally prepared:** least-privilege admin RBAC and integer-sen financial projection foundation. No production data or real finance operations exist.
+- **Milestone 19 — locally prepared:** security/incident/backup/recovery/physical guides and four-browser E2E matrix. Penetration, real legal, real screen-reader and real beta evidence remain pending.
+- **Milestone 20 — locally launch-prepared:** production and owner launch runbooks plus post-launch roadmap. No deployment, merchant activation or physical measurement is enabled.
 
 ### Milestones 9-12 — measurement, device, intelligence and staging readiness
 

@@ -54,6 +54,15 @@ export function extractBearerToken(authorization: string | undefined | null): st
   return token;
 }
 
+export function extractAnyBearerToken(authorization: string | undefined | null): string | null {
+  if (!authorization) return null;
+  const match = /^Bearer\s+(\S+)$/i.exec(authorization.trim());
+  if (!match) return null;
+  const token = match[1] as string;
+  if (!/^nfx_(?:anon|dev_session)_/.test(token) || token.length > 256) return null;
+  return token;
+}
+
 /** Coarse client key for rate limiting only; never persisted with diagnostic content. */
 export function clientKey(request: Request): string {
   const cf = request.headers.get('cf-connecting-ip');
