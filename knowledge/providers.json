@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "providers": [
+    {
+      "id": "unifi",
+      "name": "Unifi (Telekom Malaysia)",
+      "kind": "mixed",
+      "officialUrl": "https://unifi.com.my/",
+      "reviewStatus": "unverified",
+      "sources": [
+        { "title": "Unifi official website (seed listing)", "url": "https://unifi.com.my/", "retrievedAt": "2026-12-26" }
+      ],
+      "notes": "Seed listing for manual confirmation only. Plans, coverage, commercial terms and diagnostic suitability are not verified."
+    },
+    {
+      "id": "maxis",
+      "name": "Maxis",
+      "kind": "mixed",
+      "officialUrl": "https://www.maxis.com.my/",
+      "reviewStatus": "unverified",
+      "sources": [
+        { "title": "Maxis official website (seed listing)", "url": "https://www.maxis.com.my/", "retrievedAt": "2026-12-26" }
+      ],
+      "notes": "Seed listing for manual confirmation only. Maxis Fibre and mobile plans are not reviewed."
+    },
+    {
+      "id": "time",
+      "name": "TIME dotCom",
+      "kind": "fixed_broadband",
+      "officialUrl": "https://www.time.com.my/",
+      "reviewStatus": "unverified",
+      "sources": [
+        { "title": "TIME official website (seed listing)", "url": "https://www.time.com.my/", "retrievedAt": "2026-12-26" }
+      ],
+      "notes": "Seed listing for manual confirmation only. Router firmware variants and plans are not verified."
+    },
+    {
+      "id": "celcomdigi",
+      "name": "CelcomDigi",
+      "kind": "mixed",
+      "officialUrl": "https://www.celcomdigi.com/",
+      "reviewStatus": "unverified",
+      "sources": [
+        { "title": "CelcomDigi official website (seed listing)", "url": "https://www.celcomdigi.com/", "retrievedAt": "2026-12-26" }
+      ],
+      "notes": "Seed listing for manual confirmation only. Mobile and fibre offerings and plans are not verified."
+    },
+    {
+      "id": "umobile",
+      "name": "U Mobile",
+      "kind": "mobile_carrier",
+      "officialUrl": "https://www.u.com.my/",
+      "reviewStatus": "unverified",
+      "sources": [
+        { "title": "U Mobile official website (seed listing)", "url": "https://www.u.com.my/", "retrievedAt": "2026-12-26" }
+      ],
+      "notes": "Seed listing for manual confirmation only. Plans, coverage and quotas are not verified."
+    },
+    {
+      "id": "yes",
+      "name": "Yes (YTL Communications)",
+      "kind": "mobile_carrier",
+      "officialUrl": "https://www.yes.my/",
+      "reviewStatus": "unverified",
+      "sources": [
+        { "title": "Yes official website (seed listing)", "url": "https://www.yes.my/", "retrievedAt": "2026-12-26" }
+      ],
+      "notes": "Seed listing for manual confirmation only. Plans, coverage and quotas are not verified."
+    },
+    {
+      "id": "tunetalk",
+      "name": "Tune Talk",
+      "kind": "mvno",
+      "officialUrl": "https://www.tunetalk.com/",
+      "reviewStatus": "unverified",
+      "sources": [
+        { "title": "Tune Talk official website (seed listing)", "url": "https://www.tunetalk.com/", "retrievedAt": "2026-12-26" }
+      ],
+      "notes": "Seed listing for manual confirmation only. Host network, plans and coverage are not verified."
+    },
+    {
+      "id": "hotlink",
+      "name": "Hotlink",
+      "kind": "mvno",
+      "officialUrl": "https://www.hotlink.com.my/",
+      "reviewStatus": "unverified",
+      "sources": [
+        { "title": "Hotlink official website (seed listing)", "url": "https://www.hotlink.com.my/", "retrievedAt": "2026-12-26" }
+      ],
+      "notes": "Seed listing for manual confirmation only. Plans, coverage and quotas are not verified."
+    }
+  ]
+}

@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "devices": [
+    {
+      "id": "dlink_dir_x1860z",
+      "productClass": "router",
+      "brand": "D-Link",
+      "model": "DIR-X1860Z",
+      "connectionCategories": ["home_wifi"],
+      "firmwareOrOsVariants": [],
+      "reviewStatus": "unverified",
+      "sources": [
+        { "title": "D-Link official website (manufacturer lookup only)", "url": "https://www.dlink.com/", "retrievedAt": "2026-12-26" }
+      ],
+      "notes": "Research candidate named in the master spec as a possible Unifi-associated model. Exact ISP firmware, hardware revision, capabilities and any supported fix are unverified."
+    },
+    {
+      "id": "dlink_dir_x3060z",
+      "productClass": "router",
+      "brand": "D-Link",
+      "model": "DIR-X3060Z",
+      "connectionCategories": ["home_wifi"],
+      "firmwareOrOsVariants": [],
+      "reviewStatus": "unverified",
+      "sources": [
+        { "title": "D-Link official website (manufacturer lookup only)", "url": "https://www.dlink.com/", "retrievedAt": "2026-12-26" }
+      ],
+      "notes": "Research candidate only. Exact ISP firmware, hardware revision, capabilities and any supported fix are unverified."
+    },
+    {
+      "id": "fiberhome_sr1041y",
+      "productClass": "router",
+      "brand": "FiberHome",
+      "model": "SR1041Y",
+      "connectionCategories": ["home_wifi"],
+      "firmwareOrOsVariants": [],
+      "reviewStatus": "unverified",
+      "sources": [
+        { "title": "FiberHome official website (manufacturer lookup only)", "url": "https://www.fiberhome.com/", "retrievedAt": "2026-12-26" }
+      ],
+      "notes": "Research candidate only. Exact ISP firmware, hardware revision, capabilities and any supported fix are unverified."
+    },
+    {
+      "id": "zyxel_ex3220_t0",
+      "productClass": "router",
+      "brand": "Zyxel",
+      "model": "EX3220-T0",
+      "connectionCategories": ["home_wifi"],
+      "firmwareOrOsVariants": [],
+      "reviewStatus": "unverified",
+      "sources": [
+        { "title": "Zyxel official website (manufacturer lookup only)", "url": "https://www.zyxel.com/", "retrievedAt": "2026-12-26" }
+      ],
+      "notes": "Research candidate only. Exact ISP firmware, hardware revision, capabilities and any supported fix are unverified."
+    },
+    {
+      "id": "huawei_hg8145x6",
+      "productClass": "router",
+      "brand": "Huawei",
+      "model": "HG8145X6",
+      "connectionCategories": ["home_wifi"],
+      "firmwareOrOsVariants": [],
+      "reviewStatus": "unverified",
+      "sources": [
+        { "title": "Huawei official website (manufacturer lookup only)", "url": "https://www.huawei.com/", "retrievedAt": "2026-12-26" }
+      ],
+      "notes": "Research candidate named in the master spec as a possible TIME-associated model. Exact ISP firmware, hardware revision and any supported fix are unverified."
+    },
+    {
+      "id": "huawei_hg8145b7n",
+      "productClass": "router",
+      "brand": "Huawei",
+      "model": "HG8145B7N",
+      "connectionCategories": ["home_wifi"],
+      "firmwareOrOsVariants": [],
+      "reviewStatus": "unverified",
+      "sources": [
+        { "title": "Huawei official website (manufacturer lookup only)", "url": "https://www.huawei.com/", "retrievedAt": "2026-12-26" }
+      ],
+      "notes": "Research candidate only. Exact ISP firmware, hardware revision, capabilities and any supported fix are unverified."
+    },
+    {
+      "id": "huawei_hn8245x6",
+      "productClass": "router",
+      "brand": "Huawei",
+      "model": "HN8245X6",
+      "connectionCategories": ["home_wifi"],
+      "firmwareOrOsVariants": [],
+      "reviewStatus": "unverified",
+      "sources": [
+        { "title": "Huawei official website (manufacturer lookup only)", "url": "https://www.huawei.com/", "retrievedAt": "2026-12-26" }
+      ],
+      "notes": "Research candidate only. Exact ISP firmware, hardware revision, capabilities and any supported fix are unverified."
+    },
+    {
+      "id": "huawei_hg8145v5",
+      "productClass": "router",
+      "brand": "Huawei",
+      "model": "HG8145V5",
+      "connectionCategories": ["home_wifi"],
+      "firmwareOrOsVariants": [],
+      "reviewStatus": "unverified",
+      "sources": [
+        { "title": "Huawei official website (manufacturer lookup only)", "url": "https://www.huawei.com/", "retrievedAt": "2026-12-26" }
+      ],
+      "notes": "Research candidate only. Exact ISP firmware, hardware revision, capabilities and any supported fix are unverified."
+    }
+  ]
+}

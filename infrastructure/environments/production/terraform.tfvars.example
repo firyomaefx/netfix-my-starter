@@ -1,0 +1,6 @@
+# Copy to terraform.tfvars for local, non-secret overrides. terraform.tfvars is gitignored.
+# Prefer environment variables: CLOUDFLARE_API_TOKEN and TF_VAR_cloudflare_account_id.
+# cloudflare_account_id = "<32-character-account-id>"
+create_d1 = false
+create_r2 = false
+# r2_bucket_name = "<globally-unique-bucket-name>"

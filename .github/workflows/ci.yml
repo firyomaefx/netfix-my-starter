@@ -1,0 +1,78 @@
+name: CI
+
+# Verification only. This workflow never deploys and never receives Cloudflare or payment credentials.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: true
+
+jobs:
+  app:
+    name: App checks (types, knowledge, secrets, tests, build, browser E2E)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install pinned dependencies
+        run: npm ci
+
+      - name: Dependency audit (high and critical advisories fail)
+        run: npm audit --audit-level=high
+
+      # Runs typecheck, knowledge catalog validation, secret scan, unit tests,
+      # Worker integration tests against local D1 and the production Vite build.
+      - name: Typecheck, validate, scan, test and build
+        run: npm run build
+
+      - name: Check D1 migrations apply locally
+        run: npm run db:migrate:local
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser E2E (desktop and mobile Chromium)
+        run: npm run test:e2e
+
+  infrastructure:
+    name: Terraform format and validate (no apply)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
+      - name: Check formatting
+        run: terraform fmt -check -recursive
+
+      - name: Validate environment roots (no credentials, no resources created)
+        run: |
+          for env in development staging production; do
+            echo "::group::validate $env"
+            terraform -chdir="environments/$env" init -backend=false -input=false -lockfile=readonly
+            terraform -chdir="environments/$env" validate -no-color
+            echo "::endgroup::"
+          done

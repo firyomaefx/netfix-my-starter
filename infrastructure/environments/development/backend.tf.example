@@ -1,0 +1,11 @@
+# Remote state example - not loaded while named backend.tf.example.
+# Rename to backend.tf only after an owner-approved encrypted, access-controlled
+# remote backend exists for this environment. Never commit credentials or state.
+#
+# terraform {
+#   backend "s3" {
+#     # S3-compatible endpoint/bucket/key/region for the approved state store.
+#     # Supply sensitive or account-specific values with:
+#     #   terraform init -backend-config=path/to/backend.hcl
+#   }
+# }

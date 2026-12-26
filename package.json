@@ -1,0 +1,46 @@
+{
+  "name": "netfix-my",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "NetFix MY — evidence-based Malaysian internet diagnostics (Phase 0/1 foundation).",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "node scripts/ensure-dev-vars.mjs && npm run db:migrate:local && vite --host 127.0.0.1",
+    "build": "npm run typecheck && npm run validate:knowledge && npm run scan:secrets && npm run test && vite build",
+    "build:app": "vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "typecheck": "tsc -p tsconfig.web.json --noEmit && tsc -p tsconfig.worker.json --noEmit && tsc -p tsconfig.node.json --noEmit",
+    "validate:knowledge": "tsx scripts/validate-knowledge.ts",
+    "scan:secrets": "node scripts/check-secrets.mjs",
+    "test": "npm run test:unit && npm run test:workers",
+    "test:unit": "vitest run --config vitest.config.ts",
+    "test:workers": "vitest run --config vitest.workers.config.ts",
+    "test:e2e": "playwright test",
+    "db:migrate:local": "cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --local",
+    "db:reset:local": "node scripts/reset-local-db.mjs",
+    "verify": "npm run build && npm run test:e2e"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "2.2.3",
+    "@cloudflare/vitest-plugin": "1.13.2",
+    "@cloudflare/workers-types": "5.20261223.1",
+    "@playwright/test": "1.66.1",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "cf": "1.4.0",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}
