@@ -93,6 +93,71 @@
       "notes": "Research candidate only. Exact ISP firmware, hardware revision, capabilities and any supported fix are unverified."
     },
     {
+      "id": "apple_iphone",
+      "productClass": "smartphone",
+      "brand": "Apple",
+      "model": "iPhone",
+      "connectionCategories": ["mobile", "mobile_broadband"],
+      "firmwareOrOsVariants": ["iOS 18", "iOS 26"],
+      "reviewStatus": "unverified",
+      "sources": [
+        { "title": "Apple iPhone Support", "url": "https://support.apple.com/iphone", "retrievedAt": "2026-12-26" }
+      ],
+      "notes": "Manual smartphone family entry only. Exact model, iOS version, carrier and cellular mode require customer confirmation; no browser-only identity is assumed."
+    },
+    {
+      "id": "samsung_galaxy",
+      "productClass": "smartphone",
+      "brand": "Samsung",
+      "model": "Galaxy",
+      "connectionCategories": ["mobile", "mobile_broadband"],
+      "firmwareOrOsVariants": ["Android 14", "Android 15", "Android 16"],
+      "reviewStatus": "unverified",
+      "sources": [
+        { "title": "Samsung official support", "url": "https://www.samsung.com/my/support/", "retrievedAt": "2026-12-26" }
+      ],
+      "notes": "Manual model family entry. Exact Galaxy model and One UI/Android version require customer confirmation."
+    },
+    {
+      "id": "xiaomi_redmi",
+      "productClass": "smartphone",
+      "brand": "Xiaomi/Redmi",
+      "model": "Xiaomi or Redmi",
+      "connectionCategories": ["mobile", "mobile_broadband"],
+      "firmwareOrOsVariants": ["Android 14", "Android 15", "Android 16", "HyperOS"],
+      "reviewStatus": "unverified",
+      "sources": [
+        { "title": "Xiaomi Malaysia support", "url": "https://www.mi.com/my/support/", "retrievedAt": "2026-12-26" }
+      ],
+      "notes": "Manual family entry; exact model and HyperOS/Android build must be customer-confirmed."
+    },
+    {
+      "id": "oppo_phone",
+      "productClass": "smartphone",
+      "brand": "OPPO",
+      "model": "OPPO phone",
+      "connectionCategories": ["mobile", "mobile_broadband"],
+      "firmwareOrOsVariants": ["Android 14", "Android 15", "Android 16", "ColorOS"],
+      "reviewStatus": "unverified",
+      "sources": [
+        { "title": "OPPO Malaysia support", "url": "https://support.oppo.com/my-en/", "retrievedAt": "2026-12-26" }
+      ],
+      "notes": "Manual family entry; exact model and ColorOS build require customer confirmation."
+    },
+    {
+      "id": "vivo_phone",
+      "productClass": "smartphone",
+      "brand": "vivo",
+      "model": "vivo phone",
+      "connectionCategories": ["mobile", "mobile_broadband"],
+      "firmwareOrOsVariants": ["Android 14", "Android 15", "Android 16", "Funtouch OS"],
+      "reviewStatus": "unverified",
+      "sources": [
+        { "title": "vivo Malaysia support", "url": "https://www.vivo.com/my/support", "retrievedAt": "2026-12-26" }
+      ],
+      "notes": "Manual family entry; exact model and OS build require customer confirmation."
+    },
+    {
       "id": "huawei_hg8145v5",
       "productClass": "router",
       "brand": "Huawei",

@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 2026-12-26 (Milestone 7 verified: build, 85 unit, 35 Worker, 10 E2E, audit 0 vulnerabilities)
+Last updated: 2026-12-26 (Milestones 7-8 verified: build, 88 unit, 40 Worker, 10 E2E, audit 0 vulnerabilities)
 Repository: `netfix-my-starter` - local Git repository active; baseline commit `178cb12` is retained. Milestone 7 changes are currently uncommitted; nothing is deployed or pushed.
 Master source of truth: [`docs/MASTER_SPEC.md`](MASTER_SPEC.md).
 
@@ -111,6 +111,16 @@ Environment: Windows, PowerShell, Node **v24.13.1**, npm **11.15.0**, working di
   - Roots `infrastructure/environments/{development,staging,production}` each with own state config, variables, outputs, `terraform.tfvars.example`, `backend.tf.example`; identical multi-platform `.terraform.lock.hcl` (h1 + zh hashes for Windows/Linux/macOS).
   - `terraform fmt -check -recursive infrastructure` → exit 0. `init -backend=false` + `validate` → `Success! The configuration is valid.` for all three roots. `plan -input=false -lock=false` in development with defaults → only output `environment = "development"`, **no infrastructure changes**. No `apply`, no credentials used, no state backend.
 - CI workflow `.github/workflows/ci.yml`: two jobs (`app`, `infrastructure`), triggers push to main and pull requests, `permissions: contents: read`, `CI: true`, pinned actions by full SHA (checkout v7.0.1, setup-node v7.2.0, setup-terraform v4.0.1), Node 24, Terraform 1.17.3. App job: `npm ci`, `npm audit --audit-level=high`, `npm run build`, `npm run db:migrate:local`, Playwright install + `npm run test:e2e`. Infrastructure job: `terraform fmt -check -recursive`, then per-env `init -backend=false -lockfile=readonly` and `validate`. No secrets, no deploy, no apply. YAML parsed successfully with Python PyYAML; **not executed on GitHub** yet.
+
+### Milestone 8 - Measurement hardening, device identification and AI guardrails
+
+- Added a D1-backed session reservation table and atomic conditional session ticket reservation; concurrent issuance is capped across count and 500 MB cumulative budget.
+- Added local photo preprocessing for JPEG/PNG/WebP, real signature checks, 10 MB input limit, 1 MB compressed target, 40 MP decoded limit and EXIF stripping through canvas redraw.
+- Added conservative local OCR candidate interpretation with `low`/`medium` uncertainty and `local_ocr_unverified` source. No OCR library or AI vision call is enabled yet.
+- Expanded device catalog with Apple iPhone, Samsung Galaxy, Xiaomi/Redmi, OPPO and vivo families. Entries remain unverified; no physical capability claim is made.
+- Added a physical-device testing checklist and an immutable fix-authoring structure. No fix is lab-verified or pilot-verified.
+- Added a disabled Cloudflare Workers AI adapter, sanitized structured input, deterministic fallback, token estimates and global/per-device planning budgets. No external paid AI API or Cloudflare AI binding is used.
+- Added Billplz official sandbox/callback research and a staged measurement cost model. No sandbox credentials or external payment resources are configured.
 
 ### Milestone 7 - Ticket-governed adaptive meter and provider research
 

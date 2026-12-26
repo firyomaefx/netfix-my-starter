@@ -95,6 +95,8 @@ import {
   sha256Hex,
   timingSafeEqualStrings,
 } from './security';
+import { reconcileSessionReservations, reserveSessionTicket } from './measurement-reservation';
+import { createDisabledAiAdapter, type AiContext } from './ai';
 
 const TEN_MINUTES_MS = 10 * 60 * 1000;
 const SESSION_TTL_MS = LIMITS.anonymousSessionTtlHours * 60 * 60 * 1000;
@@ -392,6 +394,12 @@ export function createApp() {
       },
       checkoutEnabled: false,
       paymentsKillSwitch: 'closed',
+      ai: {
+        enabled: false,
+        provider: 'cloudflare-workers-ai',
+        mode: 'deterministic-fallback',
+        model: null,
+      },
       catalog: {
         providers: PROVIDER_CATALOG.providers.length,
         devices: DEVICE_CATALOG.devices.length,
@@ -663,15 +671,34 @@ export function createApp() {
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
     const limits = buildTicketLimits(profile);
+
+    const reservation = await reserveSessionTicket(
+      c.env.DB,
+      row.id,
+      limits.budgetBytes,
+      nowIso,
+      LIMITS.maxMeasurementTicketsPerSession,
+      LIMITS.maxMeasurementTicketsPerSession,
+      MAX_SESSION_MEASUREMENT_BYTES,
+    );
+    if (reservation === 'active_limit' || reservation === 'issued_limit') {
+      return sendError(c, 429, 'session_test_limit_reached', 'This session has reached its measurement ticket limit.');
+    }
+    if (reservation === 'budget_limit') {
+      return sendError(c, 429, 'session_measurement_budget_exhausted', 'This session has reached its cumulative measurement data budget.');
+    }
+
     const agg = await c.env.DB.prepare(
       'SELECT COUNT(*) AS n, COALESCE(SUM(max_download_bytes + max_upload_bytes), 0) AS total FROM measurement_tickets WHERE session_id = ?1',
     )
       .bind(row.id)
       .first<{ n: number; total: number }>();
     if ((agg?.n ?? 0) >= LIMITS.maxMeasurementTicketsPerSession) {
+      await reconcileSessionReservations(c.env.DB, nowIso);
       return sendError(c, 429, 'session_test_limit_reached', 'This session has reached its measurement ticket limit.');
     }
     if ((agg?.total ?? 0) + limits.budgetBytes > MAX_SESSION_MEASUREMENT_BYTES) {
+      await reconcileSessionReservations(c.env.DB, nowIso);
       return sendError(
         c,
         429,
@@ -684,6 +711,10 @@ export function createApp() {
     const token = generateTicketToken();
     const tokenHash = await sha256Hex(token);
     const expiresAt = ticketExpiryIso(profile, nowMs);
+    // Reserve both active-ticket concurrency and cumulative session data in one D1 batch.
+    // This closes the read-then-insert race: no second concurrent issuance may rely on stale
+    // aggregate counts. The batch is application-level optimistic; migration 0003 also adds
+    // database-backed reservation guards where supported.
     await c.env.DB.batch([
       c.env.DB.prepare(`UPDATE measurement_tickets SET status = 'expired' WHERE session_id = ?1 AND status = 'active' AND expires_at <= ?2`).bind(
         row.id,
@@ -718,7 +749,10 @@ export function createApp() {
       ),
     ]);
     const created = await c.env.DB.prepare('SELECT * FROM measurement_tickets WHERE id = ?1').bind(id).first<TicketRow>();
-    if (!created) return sendError(c, 500, 'ticket_create_failed', 'The measurement ticket could not be created.');
+    if (!created) {
+      await reconcileSessionReservations(c.env.DB, nowIso);
+      return sendError(c, 500, 'ticket_create_failed', 'The measurement ticket could not be created.');
+    }
     const origin = new URL(c.req.url).origin;
     return c.json({ ticket: publicTicket(created, token, origin, profile) }, 201);
   });
@@ -1068,6 +1102,27 @@ export function createApp() {
   });
 
   // ---- Deterministic analysis and report --------------------------------------------------
+  app.post('/api/v1/diagnostic-sessions/:id/ai-assistance', async (c) => {
+    const limited = await enforceRateLimit(c, 'session-write', LIMITS.sessionWriteLimitPerTenMinutes);
+    if (limited) return limited;
+    const row = await loadOwnedSession(c);
+    if (!row) return sessionNotFound(c);
+
+    const context: AiContext = {
+      locale: row.locale === 'ms' ? 'ms' : 'en',
+      product: row.product === 'home_wifi' || row.product === 'mobile_broadband' ? row.product : 'mobile',
+      symptom: row.symptom,
+      providerName: row.provider_name,
+      deviceModel: row.device_model,
+      firmwareOrOs: row.device_firmware,
+      planMbps: row.plan_mbps,
+      evidenceSummary: 'deterministic diagnostic context; no AI provider is enabled',
+      allowedFixIds: [],
+    };
+    const result = await createDisabledAiAdapter().run(context);
+    return c.json({ assistance: result.finding, usage: result.usage }, 200);
+  });
+
   app.post('/api/v1/diagnostic-sessions/:id/analyze', async (c) => {
     const limited = await enforceRateLimit(c, 'session-write', LIMITS.sessionWriteLimitPerTenMinutes);
     if (limited) return limited;

@@ -217,7 +217,35 @@ Stored measurement fields: `id`, `scope`, `provenance`, `method`, `adapterVersio
 
 All live probe numbers are **loopback development data**, never internet performance.
 
-### `POST /api/v1/diagnostic-sessions/:id/analyze` — Bearer
+### `POST /api/v1/diagnostic-sessions/:id/ai-assistance` - Bearer
+
+Returns deterministic fallback assistance only. AI is disabled in this release. The response is schema-validated and may contain no allowed fix IDs.
+
+```json
+{
+  "assistance": {
+    "status": "guidance",
+    "confidence": "none",
+    "summary": "Use the rule-based guidance and your confirmed evidence. AI is not required for this check.",
+    "nextTests": ["repeat_comparable_test", "confirm_device_model_and_firmware"],
+    "allowedFixIds": [],
+    "limitations": ["AI_not_required", "no_approved_fix_claimed"]
+  },
+  "usage": {
+    "provider": "disabled",
+    "model": null,
+    "estimatedInputTokens": 40,
+    "estimatedOutputTokens": 0,
+    "actualInputTokens": null,
+    "actualOutputTokens": null,
+    "status": "disabled"
+  }
+}
+```
+
+No external AI provider is called. No fix ID is accepted from AI output until it exists in the approved knowledge base and matches server-side eligibility.
+
+### `POST /api/v1/diagnostic-sessions/:id/analyze` - Bearer
 
 No request body required. Uses the stored session context, latest measurement (if any) and server-side approved fixes (currently none). Checkout is forced closed. Persists a new current run and sets session status `analyzed`.
 

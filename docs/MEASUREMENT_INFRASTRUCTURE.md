@@ -36,7 +36,7 @@ A same-origin Hono/Worker service on the same Cloudflare account as the app and 
   - Workers Free permits 100,000 requests/day and 10 ms CPU/invocation; paid plans raise CPU and remove the daily request cap. Streaming random bytes can be CPU-sensitive and must be load-tested before any capacity claim.
   - Workers pricing lists no per-GB charge for ordinary Worker responses. Do not treat that as a contractual bandwidth guarantee; confirm with Cloudflare before high-volume use.
   - Our upload endpoint reads and discards bytes without buffering the full body, and uploads are charged before reading. This bounds memory, not ISP data cost to the user.
-- **Cost shape:** Workers Paid starts at **$5/month** with 10 million requests included, then **$0.30 per million** requests; 30 million CPU ms included, then **$0.02 per million CPU ms**. D1 Free allows 5 million rows read/day and 100,000 rows written/day; Paid includes 25 billion reads and 50 million writes per month. Exact cost depends on actual request counts and CPU per request; no paid plan or resource has been purchased. Example from Cloudflare's own pricing page: 15 million requests at 7 ms average CPU would be **$8.00/month** (subscription + overage).
+- **Cost shape (verified 2026-12-26):** Workers Paid starts at **$5/month** with 10 million requests included, then **$0.30 per million** requests; 30 million CPU ms included, then **$0.02 per million CPU ms**. D1 Free allows 5 million rows read/day and 100,000 rows written/day; Paid includes 25 billion reads and 50 million writes per month. Exact cost depends on actual request counts and CPU per request; no paid plan or resource has been purchased. Example from Cloudflare's own pricing page: 15 million requests at 7 ms average CPU would be **$8.00/month** (subscription + overage).
 - **Strengths:** one deploy boundary, no third-party data flow, server owns limits and evidence labels, profiles are versioned in our repository, D1 gives auditable per-ticket accounting.
 - **Weaknesses / open work:** still `browser_reported` for throughput numbers (the server observes bytes reserved/served, not client-side elapsed timing); needs real load/latency validation; no packet-loss measurement; no independent third-party reference; Cloudflare dependency.
 
@@ -134,6 +134,9 @@ Owner must approve any paid Cloudflare plan, account usage, domain and data-proc
 Production enablement needs Phase 6 gates, privacy/legal approval, cost ceiling and an owner decision. It is not implied by this document or the code.
 
 ## 6. Cost and capacity controls
+
+A fuller planning table is in [`MEASUREMENT_COST_MODEL.md`](MEASUREMENT_COST_MODEL.md). It includes 100/1,000/10,000/100,000-session estimates, the 3 MB quick-profile assumption and 100 MB full-profile sensitivity. Those estimates are not invoices or measured Cloudflare bills.
+
 
 - No paid resource, Cloudflare account, hosted AI, domain or deployment was created for this milestone.
 - Terraform still creates nothing by default. Any staging D1/Worker plan needs an owner-approved cost ceiling.

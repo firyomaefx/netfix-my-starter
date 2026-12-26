@@ -165,9 +165,12 @@ describe('health, catalogs and network context', () => {
       expect(d).not.toHaveProperty('sources');
     }
 
-    const none = await api('/api/v1/catalog/devices?product=mobile');
-    expect(none.status).toBe(200);
-    expect(((await none.json()) as any).total).toBe(0);
+    const mobile = await api('/api/v1/catalog/devices?product=mobile');
+    expect(mobile.status).toBe(200);
+    const mobileBody = (await mobile.json()) as any;
+    expect(mobileBody.total).toBeGreaterThanOrEqual(5);
+    expect(mobileBody.devices.every((d: any) => d.productClass === 'smartphone')).toBe(true);
+    expect(mobileBody.devices.every((d: any) => d.verified === false)).toBe(true);
 
     expect((await api('/api/v1/catalog/devices?limit=0')).status).toBe(400);
     expect((await api('/api/v1/catalog/devices?limit=51')).status).toBe(400);

@@ -1,6 +1,6 @@
 # Test matrix and evidence (Phase 0/1)
 
-Milestone 7 local verification snapshot: `npm run build` passed with 85 unit tests and 35 Worker tests; `npm run test:e2e` passed 10/10 across desktop and Pixel 7 emulation; `npm audit --audit-level=high` found 0 vulnerabilities. Local migration `0002_measurement_tickets.sql` was applied with `npm run db:migrate:local` before E2E. Real internet measurement remains disabled and unvalidated.
+Milestone 8 local verification snapshot: 88 unit, 40 Worker and 10 E2E tests passed; migration `0003_measurement_hardening.sql` applied to local D1. Milestone 7 local verification snapshot: `npm run build` passed with 85 unit tests and 35 Worker tests; `npm run test:e2e` passed 10/10 across desktop and Pixel 7 emulation; `npm audit --audit-level=high` found 0 vulnerabilities. Local migration `0002_measurement_tickets.sql` was applied with `npm run db:migrate:local` before E2E. Real internet measurement remains disabled and unvalidated.
 
 Last verified locally: 2026-12-26 on Windows (Node 24.13.1, npm 11.15.0). This file records what was actually run, what it proves and what remains unverified. It is not a production release certificate.
 
